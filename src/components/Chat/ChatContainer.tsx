@@ -17,6 +17,7 @@ const ChatContainer: React.FC = () => {
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { userId, tenantCode, sessionId, isAuthenticated } = useAuth();
+   const [webViewHeader, setWebViewHeader] = useState(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -103,17 +104,31 @@ const ChatContainer: React.FC = () => {
       setChatState((prevState) => ({ ...prevState, isLoading: false }));
     }
   };
+  useEffect(() => {
+    const stored = localStorage.getItem('webViewHeader');
+    setWebViewHeader(stored === 'true');
+  }, []);
 
   return (
     <div className="flex flex-col h-full bg-white rounded-lg shadow-lg overflow-hidden">
-      <div className="text-bg-customblue pl-4 pr-4 flex items-center"   style={{ background: 'linear-gradient(to right, #e3f3f9, #1f87c2)' }}>
-        <img
+      {/* <div className="text-bg-customblue pl-4 pr-4 flex items-center"   style={{ background: 'linear-gradient(to right, #e3f3f9, #1f87c2)' }}> */}
+      <div
+        className="text-white pr-4 pl-4 flex items-center"
+        style={{
+          background: 'linear-gradient(to right, #e3f3f9, #1f87c2)',
+          ...(webViewHeader ? { height: '56px' } : {})
+        }}
+      >
+        {!webViewHeader && (
+          <img src={logo} alt="Uniware Logo" className="h-20 w-20 mr-2 rounded" loading="lazy" />
+        )}
+        {/* <img
           src={logo}
           alt="Uniware Logo"
           className="h-20 w-20 mr-2 rounded"
           loading="lazy"
-        />
-        <h2 className="text-lg font-semibold">Uniware OMS Assistant</h2>
+        /> */}
+        <h2 className="text-lg font-semibold" style={{ color: '#212121' }}>OMS Assistant</h2>
       </div>
 
       <div className="flex-grow p-4 overflow-y-auto">

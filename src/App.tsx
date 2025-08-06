@@ -1,3 +1,16 @@
+const urlParams = new URLSearchParams(window.location.search);
+
+const urlTenantCode = urlParams.get('tenantCode');
+const urlChatSessionId = urlParams.get('chatSessionId');
+const urlUserId = urlParams.get('userId');
+
+if (urlTenantCode && urlChatSessionId && urlUserId) {
+    localStorage.setItem('chatSessionId', urlChatSessionId);
+    localStorage.setItem('tenantCode', urlTenantCode);
+    localStorage.setItem('userId', urlUserId);
+    localStorage.setItem('webViewHeader','true');
+}
+
 import React from 'react';
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import ChatContainer from './components/Chat/ChatContainer';
@@ -9,11 +22,11 @@ const AppContent: React.FC = () => {
   const { isAuthenticated } = useAuth();
 
   return (
-    <div className="bg-gray-100 flex items-center justify-center p-4"
+    <div className="bg-gray-100 flex items-center justify-center"
       style={{ height: '100dvh',overflow:"hidden" }} 
     >
       <div
-        className="w-full max-w-3xl sm:h-[600px] h-[calc(100dvh-16px)] rounded-lg overflow-hidden shadow-xl"
+        className="w-full max-w-3xl sm:h-[600px] h-[100dvh] rounded-lg overflow-hidden shadow-xl"
       >
         <Routes>
           <Route

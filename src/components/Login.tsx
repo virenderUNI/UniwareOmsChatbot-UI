@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState,useEffect } from 'react';
 import toast from 'react-hot-toast';
 import logo from '../assets/unicommerce.svg';
 import { useAuth } from './AuthContext';
@@ -16,7 +16,15 @@ const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [webViewHeader, setWebViewHeader] = useState(false);
   const { login } = useAuth();
+
+  useEffect(() => {
+    const stored = localStorage.getItem('webViewHeader');
+    console.log("webview value check : ",stored)
+    setWebViewHeader(stored === 'true');
+  }, []);
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,8 +53,18 @@ const LoginPage: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-white rounded-lg shadow-lg overflow-hidden">
-      <div className="text-white pr-4 pl-4 flex items-center" style={{ background: 'linear-gradient(to right, #e3f3f9, #1f87c2)' }}>
-        <img src={logo} alt="Uniware Logo" className="h-20 w-20 mr-2 rounded" loading="lazy" />
+      {/* <div className="text-white pr-4 pl-4 flex items-center" style={{ background: 'linear-gradient(to right, #e3f3f9, #1f87c2)' }}> */}
+      <div
+        className="text-white pr-4 pl-4 flex items-center"
+        style={{
+          background: 'linear-gradient(to right, #e3f3f9, #1f87c2)',
+          ...(webViewHeader ? { height: '56px' } : {})
+        }}
+      >
+      {!webViewHeader && (
+          <img src={logo} alt="Uniware Logo" className="h-20 w-20 mr-2 rounded" loading="lazy" />
+        )}
+        {/* <img src={logo} alt="Uniware Logo" className="h-20 w-20 mr-2 rounded" loading="lazy" /> */}
       <h2 className="text-lg font-semibold" style={{ color: '#212121' }}>
         Uniware OMS Login
       </h2>
