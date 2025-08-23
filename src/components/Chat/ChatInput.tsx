@@ -114,7 +114,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
       )}
 
       {/* Modern Compact Input Form */}
-      <div className={`relative ${hasMessages ? '-mt-1' : 'mt-1'}`}>
+      <div className={`relative ${hasMessages ? '-mt-1 sm:mt-0' : 'mt-1'}`}>
         <form
           onSubmit={handleSubmit}
           className={`group relative overflow-hidden backdrop-blur-xl border transition-all duration-300 ${
