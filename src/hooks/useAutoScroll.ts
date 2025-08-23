@@ -1,0 +1,106 @@
+import { useEffect, useRef, useCallback } from 'react';
+
+interface UseAutoScrollOptions {
+  enabled?: boolean;
+  behavior?: ScrollBehavior;
+  threshold?: number; // Distance from bottom to trigger auto-scroll
+}
+
+export const useAutoScroll = ({
+  enabled = true,
+  behavior = 'smooth',
+  threshold = 100,
+}: UseAutoScrollOptions = {}) => {
+  const scrollElementRef = useRef<HTMLElement | null>(null);
+  const isUserScrollingRef = useRef(false);
+  const autoScrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastScrollTopRef = useRef(0);
+
+  // Check if user is near the bottom
+  const isNearBottom = useCallback(() => {
+    const element = scrollElementRef.current;
+    if (!element) return true;
+
+    const { scrollTop, scrollHeight, clientHeight } = element;
+    return scrollHeight - scrollTop - clientHeight <= threshold;
+  }, [threshold]);
+
+  // Scroll to bottom function
+  const scrollToBottom = useCallback((force = false) => {
+    if (!enabled) return;
+    
+    const element = scrollElementRef.current;
+    if (!element) return;
+
+    // Only auto-scroll if user is near bottom or if forced
+    if (force || (!isUserScrollingRef.current && isNearBottom())) {
+      element.scrollTo({
+        top: element.scrollHeight,
+        behavior,
+      });
+    }
+  }, [enabled, behavior, isNearBottom]);
+
+  // Smooth scroll during typing (for typewriter effect)
+  const startTypingScroll = useCallback(() => {
+    if (!enabled || isUserScrollingRef.current) return;
+
+    const smoothScrollDuringTyping = () => {
+      if (isNearBottom()) {
+        scrollToBottom();
+      }
+    };
+
+    // Scroll more frequently during typing for smooth experience
+    const interval = setInterval(smoothScrollDuringTyping, 200);
+    
+    return () => clearInterval(interval);
+  }, [enabled, scrollToBottom, isNearBottom]);
+
+  // Handle user scroll detection
+  useEffect(() => {
+    const element = scrollElementRef.current;
+    if (!element) return;
+
+    const handleScroll = () => {
+      const currentScrollTop = element.scrollTop;
+      
+      // Detect if user is manually scrolling
+      if (Math.abs(currentScrollTop - lastScrollTopRef.current) > 5) {
+        isUserScrollingRef.current = true;
+        
+        // Clear any existing timeout
+        if (autoScrollTimeoutRef.current) {
+          clearTimeout(autoScrollTimeoutRef.current);
+        }
+        
+        // Reset user scrolling flag after inactivity
+        autoScrollTimeoutRef.current = setTimeout(() => {
+          isUserScrollingRef.current = false;
+        }, 1000);
+      }
+      
+      lastScrollTopRef.current = currentScrollTop;
+    };
+
+    element.addEventListener('scroll', handleScroll, { passive: true });
+    return () => element.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Cleanup timeouts
+  useEffect(() => {
+    return () => {
+      if (autoScrollTimeoutRef.current) {
+        clearTimeout(autoScrollTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  return {
+    scrollElementRef,
+    scrollToBottom,
+    startTypingScroll,
+    isNearBottom,
+    isUserScrolling: () => isUserScrollingRef.current,
+  };
+};

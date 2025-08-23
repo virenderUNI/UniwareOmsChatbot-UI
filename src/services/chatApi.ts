@@ -4,7 +4,7 @@
 
 import { ENDPOINTS } from "../api/endpoints"
 
-export const initiateChat = async (tenantCode:string,sessionId:string,userId:string): Promise<{ message:string ,sessionId: string}> => {
+export const initiateChat = async (tenantCode:string,sessionId:string,userId:string): Promise<{ message:string ,sessionId: string, userName?: string}> => {
   try {
   const response = await fetch(ENDPOINTS.CHAT_INITIATE, {
       method: 'POST',

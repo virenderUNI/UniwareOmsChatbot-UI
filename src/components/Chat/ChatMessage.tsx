@@ -1,15 +1,57 @@
 import React, { useEffect, useState } from 'react';
 import { Message } from '../../types/chat';
+import { User, Download } from 'lucide-react';
+import logo from '../../assets/unicommerce.svg';
+import { useTypewriter } from '../../hooks/useTypewriter';
 
 interface ChatMessageProps {
   message: Message;
+  enableTypewriter?: boolean;
+  onTyping?: () => void;
+  onTypingComplete?: () => void;
+  isFirstMessage?: boolean;
 }
 
-const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
+const ChatMessage: React.FC<ChatMessageProps> = ({ 
+  message, 
+  enableTypewriter = false, 
+  onTyping, 
+  onTypingComplete 
+}) => {
   const isUser = message.sender === 'user';
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   const isPdf = message.type === 'pdf' || message.content.startsWith('JVBER');
+
+  // Typewriter effect - only for enabled bot messages
+  const { displayedText, isTyping } = useTypewriter({
+    text: message.content,
+    speed: 15,
+    enabled: enableTypewriter && !isUser && !isPdf,
+    startDelay: 150,
+    variableSpeed: true,
+    wordByWord: false,
+    naturalPauses: true,
+    onCharacterTyped: onTyping,
+    onComplete: onTypingComplete,
+  });
+
+  // Use displayed text if typewriter is active, otherwise use full message
+  const contentToDisplay = (enableTypewriter && !isUser && !isPdf) ? displayedText : message.content;
+
+  // Custom PDF Icon Component
+  const PdfIcon = () => (
+    <div className="relative flex-shrink-0">
+      <div className="w-6 h-7 bg-red-500 rounded-sm shadow-sm flex items-center justify-center">
+        <div className="w-4 h-5 bg-white rounded-sm flex items-center justify-center">
+          <div className="w-2 h-3 bg-red-500 rounded-sm"></div>
+        </div>
+      </div>
+      <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-red-600 rounded-full flex items-center justify-center">
+        <Download className="w-1.5 h-1.5 text-white" />
+      </div>
+    </div>
+  );
 
   useEffect(() => {
     if (isPdf) {
@@ -23,94 +65,110 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
     }
   }, [message.content, isPdf]);
 
-  // Parse bold (convert **text** to <strong>text</strong>)
-  const renderBold = (text: string) => {
-    const parts = text.split(/(\*\*.*?\*\*)/);
-    return parts.map((part, index) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return <strong key={index}>{part.slice(2, -2)}</strong>;
-      }
-      return <React.Fragment key={index}>{part}</React.Fragment>;
-    });
-  };
-
-  // Render message: detects bullet blocks and plain paragraphs
-  const renderFormattedMessage = (text: string) => {
-    const lines = text.split('\n').map(line => line.trim()).filter(line => line !== '');
-
+  // Enhanced text rendering with cursor support
+  const renderFormattedMessage = (text: string, showCursor: boolean = false) => {
+    const lines = text.split('\n');
     const blocks: JSX.Element[] = [];
-    let currentList: string[] = [];
 
-    const flushList = () => {
-      if (currentList.length > 0) {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmedLine = line.trim();
+      if (trimmedLine !== '') {
+        const isLastLine = i === lines.length - 1;
+        const isLastNonEmptyLine = lines.slice(i + 1).every(l => l.trim() === '');
+        const shouldShowCursor = showCursor && (isLastLine || isLastNonEmptyLine);
+        
         blocks.push(
-          <ul className="list-disc pl-5 mb-2" key={`list-${blocks.length}`}>
-            {currentList.map((item, idx) => (
-              <li key={idx}>{renderBold(item)}</li>
-            ))}
-          </ul>
-        );
-        currentList = [];
-      }
-    };
-
-    for (const line of lines) {
-      const isListItem = /^[A-Z0-9_\-\s]{3,}$/.test(line); // detects uppercase list-like items
-
-      if (isListItem) {
-        currentList.push(line);
-      } else {
-        flushList();
-        blocks.push(
-          <p className="mb-2" key={`p-${blocks.length}`}>
-            {renderBold(line)}
+          <p className="mb-2 text-sm leading-relaxed" key={`p-${blocks.length}`}>
+            {trimmedLine}
+            {shouldShowCursor && (
+              <span className="inline-block w-0.5 h-4 bg-slate-400 ml-1 animate-pulse"></span>
+            )}
           </p>
         );
       }
     }
 
-    flushList();
     return blocks;
   };
 
   return (
     <div
-      className={`mb-4 flex ${isUser ? 'justify-end' : 'justify-start'}`}
+      className={`mb-2 flex ${isUser ? 'justify-end' : 'justify-start'}`}
       data-testid={`message-${message.id}`}
     >
+      {/* Avatar for Bot Messages - Using Unicommerce Logo */}
+      {!isUser && (
+        <div className="flex-shrink-0 mr-2 sm:mr-3">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg border border-white/60 hover:shadow-xl transition-all duration-300">
+            <img src={logo} alt="Unicommerce AI" className="w-5 h-5 sm:w-6 sm:h-6" />
+          </div>
+        </div>
+      )}
+
       <div
-        className={`max-w-[80%] rounded-lg px-4 py-2 shadow-sm animate-fadeIn ${
+        className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-3 py-2 sm:px-4 sm:py-3 animate-fadeIn transition-all duration-300 ${
           isUser
-            ? 'bg-customblue text-white rounded-tr-none ml-auto'
-            : 'bg-gray-100 text-darkgray rounded-tl-none mr-auto'
+            ? 'bg-gradient-to-r from-[#00547a] via-[#0066cc] to-[#0056b3] text-white rounded-br-md shadow-lg hover:shadow-xl backdrop-blur-sm border border-white/20'
+            : 'bg-white/80 backdrop-blur-md text-slate-700 rounded-bl-md border border-white/60 shadow-lg hover:shadow-xl hover:bg-white/90'
         }`}
       >
-        {/* PDF Link or Text Message */}
+        {/* PDF Link or Text Message with inline timestamp */}
         {isPdf && pdfUrl ? (
-          <a
-            href={pdfUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block text-blue-600 underline font-medium"
-          >
-            📄 {message.filename || 'Invoice_Label_Sample'}
-          </a>
+          <div className="flex items-end justify-between gap-2">
+            <a
+              href={pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center space-x-3 text-[#00547a] hover:text-[#0056b3] font-medium transition-all duration-300 p-2 rounded-lg hover:bg-white/60 hover:backdrop-blur-sm hover:shadow-lg group flex-1"
+            >
+              <PdfIcon />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold truncate">{message.filename || 'Invoice_Label_Sample'}</span>
+                <span className="text-xs text-slate-500 group-hover:text-slate-600">Click to download PDF</span>
+              </div>
+            </a>
+            {/* Inline timestamp for PDF */}
+            <div
+              className={`text-[10px] flex-shrink-0 self-end mb-2 ${
+                isUser ? 'text-blue-100' : 'text-slate-400'
+              }`}
+            >
+              {new Date(message.timestamp).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </div>
+          </div>
         ) : (
-          <div className="text-sm md:text-base">{renderFormattedMessage(message.content)}</div>
+          <div className="flex items-end gap-2">
+            <div className="text-sm sm:text-base leading-relaxed flex-1 min-w-0">
+              {renderFormattedMessage(contentToDisplay, enableTypewriter && !isUser && isTyping)}
+            </div>
+            {/* WhatsApp-style inline timestamp */}
+            <div
+              className={`text-[10px] flex-shrink-0 self-end opacity-70 ${
+                isUser ? 'text-blue-100' : 'text-slate-500'
+              }`}
+              style={{ paddingBottom: '2px' }}
+            >
+              {new Date(message.timestamp).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </div>
+          </div>
         )}
-
-        {/* Timestamp */}
-        <div
-          className={`text-xs mt-1 ${
-            isUser ? 'text-blue-100' : 'text-gray-500'
-          }`}
-        >
-          {new Date(message.timestamp).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-        </div>
       </div>
+
+      {/* Avatar for User Messages */}
+      {isUser && (
+        <div className="flex-shrink-0 ml-2 sm:ml-3">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-r from-slate-500/90 via-slate-600/90 to-slate-700/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg border border-white/20 hover:shadow-xl transition-all duration-300">
+            <User className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

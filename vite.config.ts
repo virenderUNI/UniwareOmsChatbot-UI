@@ -8,7 +8,26 @@ export default defineConfig({
     exclude: ['lucide-react'],
   },
   server: {
-    host: true,           
-    allowedHosts: ['600e-125-22-74-12.ngrok-free.app']
+    https: true,
+    host: true,
+    allowedHosts: ['600e-125-22-74-12.ngrok-free.app'],
+    // Disable caching in development
+    headers: {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    }
+  },
+  preview: {
+    https: true,
+    host: true
+  },
+  // Force rebuilds and disable caching
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: undefined
+      }
+    }
   }
 });
