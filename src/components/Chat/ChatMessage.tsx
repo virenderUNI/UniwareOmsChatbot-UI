@@ -109,8 +109,8 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
       <div
         className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-3 py-2 sm:px-4 sm:py-3 animate-fadeIn transition-all duration-300 ${
           isUser
-            ? 'bg-gradient-to-r from-[#00547a] via-[#0066cc] to-[#0056b3] text-white rounded-br-md shadow-lg hover:shadow-xl backdrop-blur-sm border border-white/20'
-            : 'bg-white/80 backdrop-blur-md text-slate-700 rounded-bl-md border border-white/60 shadow-lg hover:shadow-xl hover:bg-white/90'
+            ? 'bg-gradient-to-r from-[#00547a] via-[#0066cc] to-[#0056b3] text-white rounded-br-md backdrop-blur-sm border border-white/20 shadow-none'
+            : 'bg-gradient-to-br from-white/90 via-blue-50/80 to-slate-50/85 text-slate-800 rounded-bl-md border border-blue-100/40 hover:from-white/95 hover:via-blue-50/90 hover:to-slate-50/90'
         }`}
       >
         {/* PDF Link or Text Message with inline timestamp */}

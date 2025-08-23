@@ -32,7 +32,7 @@ html, body {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  scroll-behavior: smooth;
+  /* Remove scroll-behavior to prevent conflicts with programmatic scrolling */
   /* Ensure content doesn't overflow */
   min-height: 0;
 }
@@ -92,7 +92,8 @@ html, body {
   /* iOS scroll fixes */
   .chat-scroll-container {
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior: none;
+    overscroll-behavior: contain; /* Prevent scroll chaining */
+    scroll-snap-type: none; /* Disable snap scrolling */
   }
 }
 
@@ -171,12 +172,73 @@ html, body {
   }
 }
 
+/* Floating input animations */
+@keyframes floatingGlow {
+  0%, 100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes shimmerFlow {
+  0% {
+    transform: translateX(-100%) skewX(-12deg);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(200%) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+@keyframes gradientShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(0, 84, 122, 0.1);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(0, 84, 122, 0.2), 0 0 40px rgba(0, 102, 204, 0.1);
+  }
+}
+
 .animate-fadeIn {
   animation: fadeIn 0.3s ease-out;
 }
 
 .animate-fadeOut {
   animation: fadeOut 0.3s ease-out;
+}
+
+.animate-floating-glow {
+  animation: floatingGlow 2s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  animation: shimmerFlow 2s ease-in-out infinite;
+}
+
+.animate-gradient-shift {
+  animation: gradientShift 3s ease-in-out infinite;
+  background-size: 200% 200%;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2s ease-in-out infinite;
 }
 
 /* Smooth transition for processing to message */
@@ -265,6 +327,39 @@ html, body {
   }
 }
 
+/* Enhanced glassmorphism effects */
+.glass-effect {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.glass-effect-strong {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+}
+
+/* Floating input specific styles */
+.floating-input-shadow {
+  box-shadow: 
+    0 10px 25px -5px rgba(0, 0, 0, 0.1),
+    0 20px 40px -10px rgba(0, 84, 122, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.floating-input-shadow-focus {
+  box-shadow: 
+    0 20px 50px -10px rgba(0, 84, 122, 0.25),
+    0 30px 60px -15px rgba(0, 102, 204, 0.1),
+    0 0 0 2px rgba(0, 84, 122, 0.2),
+    0 0 0 4px rgba(0, 84, 122, 0.05);
+}
+
 /* Mobile-specific optimizations */
 @media (max-width: 640px) {
   /* Prevent zoom on input focus for iOS */
@@ -289,6 +384,28 @@ html, body {
   /* Remove gap between input and button on mobile */
   .mobile-no-gap {
     gap: 0 !important;
+  }
+  
+  /* Reduce shadow complexity on mobile for performance */
+  .floating-input-shadow {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  }
+  
+  .floating-input-shadow-focus {
+    box-shadow: 
+      0 15px 35px -5px rgba(0, 84, 122, 0.2),
+      0 0 0 2px rgba(0, 84, 122, 0.2);
+  }
+  
+  /* Mobile header logo positioning fixes */
+  .safe-area-inset-top {
+    padding-top: max(20px, env(safe-area-inset-top)) !important;
+  }
+  
+  /* Ensure proper header content positioning */
+  .chat-header-content {
+    margin-top: env(safe-area-inset-top, 0px);
+    padding-top: 8px;
   }
 }
 
@@ -344,7 +461,6 @@ html, body {
     padding: 0 !important;
     overflow: hidden !important;
     width: 100% !important;
-    background: transparent !important;
   }
   
   #root {
@@ -358,8 +474,8 @@ html, body {
     flex-direction: column !important;
   }
   
-  /* Remove any top padding/margin that might cause spacing */
-  * {
+  /* Reset only specific margins that might cause spacing issues */
+  body, html, h1, h2, h3, h4, h5, h6, p {
     margin-top: 0 !important;
   }
   
@@ -369,6 +485,8 @@ html, body {
     height: 100dvh !important;
     height: -webkit-fill-available !important;
   }
+  
+  /* Allow gradients in PWA mode for glassmorphism theme */
 }
 
 /* PWA iOS Standalone Mode */
@@ -392,6 +510,36 @@ html, body {
       position: fixed !important;
       top: 0 !important;
       left: 0 !important;
+    }
+    
+    /* PWA-specific safe area handling */
+    .pt-safe-area-top {
+      padding-top: env(safe-area-inset-top, 44px) !important;
+    }
+    
+    /* Remove the problematic body::before that was causing issues */
+  }
+}
+
+/* PWA safe area classes for all modes */
+@media (display-mode: standalone) {
+  .pt-safe-area-top {
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    background: #ffffff !important;
+  }
+}
+
+/* Simple PWA header background extension */
+@supports (padding: max(0px)) {
+  @media (display-mode: standalone) {
+    .pt-safe-area-top {
+      padding-top: env(safe-area-inset-top, 0px) !important;
+      background: #ffffff !important;
+    }
+    
+    /* Reduce excessive bottom padding in PWA mode */
+    .safe-area-inset-bottom {
+      padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important;
     }
   }
 }

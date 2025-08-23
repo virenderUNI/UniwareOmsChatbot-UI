@@ -34,9 +34,14 @@ export const useAutoScroll = ({
 
     // Only auto-scroll if user is near bottom or if forced
     if (force || (!isUserScrollingRef.current && isNearBottom())) {
-      element.scrollTo({
-        top: element.scrollHeight,
-        behavior,
+      // Use requestAnimationFrame for smoother scrolling
+      requestAnimationFrame(() => {
+        if (element && element.scrollTo) {
+          element.scrollTo({
+            top: element.scrollHeight,
+            behavior: force ? 'instant' : behavior, // Force immediate scroll when explicitly requested
+          });
+        }
       });
     }
   }, [enabled, behavior, isNearBottom]);
@@ -65,8 +70,8 @@ export const useAutoScroll = ({
     const handleScroll = () => {
       const currentScrollTop = element.scrollTop;
       
-      // Detect if user is manually scrolling
-      if (Math.abs(currentScrollTop - lastScrollTopRef.current) > 5) {
+      // Detect if user is manually scrolling (more tolerant threshold)
+      if (Math.abs(currentScrollTop - lastScrollTopRef.current) > 10) {
         isUserScrollingRef.current = true;
         
         // Clear any existing timeout
@@ -74,10 +79,10 @@ export const useAutoScroll = ({
           clearTimeout(autoScrollTimeoutRef.current);
         }
         
-        // Reset user scrolling flag after inactivity
+        // Reset user scrolling flag after shorter inactivity for better responsiveness
         autoScrollTimeoutRef.current = setTimeout(() => {
           isUserScrollingRef.current = false;
-        }, 1000);
+        }, 800);
       }
       
       lastScrollTopRef.current = currentScrollTop;

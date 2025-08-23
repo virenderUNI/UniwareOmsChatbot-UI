@@ -19,12 +19,30 @@ const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [webViewHeader, setWebViewHeader] = useState(false);
+  const [isPWA, setIsPWA] = useState<boolean>(false);
   const { login } = useAuth();
 
   useEffect(() => {
     const stored = localStorage.getItem('webViewHeader');
     console.log("webview value check : ",stored)
     setWebViewHeader(stored === 'true');
+  }, []);
+
+  // Detect PWA mode
+  useEffect(() => {
+    const checkPWAMode = () => {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+      const isIOSStandalone = (window.navigator as any).standalone === true;
+      setIsPWA(isStandalone || isIOSStandalone);
+    };
+    
+    checkPWAMode();
+    
+    // Listen for display mode changes
+    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    mediaQuery.addListener(checkPWAMode);
+    
+    return () => mediaQuery.removeListener(checkPWAMode);
   }, []);
 
 
@@ -54,17 +72,23 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="h-full w-full bg-gradient-to-br from-slate-50/80 via-white/90 to-blue-50/80 backdrop-blur-sm overflow-hidden relative border-0 sm:border sm:border-white/30 shadow-2xl sm:rounded-2xl">
+    <div className={`h-full w-full overflow-hidden relative border-0 sm:border sm:border-white/30 shadow-2xl sm:rounded-2xl ${
+      isPWA ? 'pt-safe-area-top' : 'bg-gradient-to-br from-slate-50/80 via-white/90 to-blue-50/80 backdrop-blur-sm safe-area-inset-top'
+    }`} style={isPWA ? { background: '#1f87c2' } : {}}>
+      
       {/* Main Content Grid */}
-      <div className="relative z-10 h-full grid lg:grid-cols-2 min-h-screen lg:min-h-full overflow-y-auto">
+      <div className="relative h-full grid lg:grid-cols-2 min-h-screen lg:min-h-full overflow-y-auto bg-gradient-to-br from-slate-50/20 via-white/95 to-blue-50/10 backdrop-blur-sm">
         {/* Left Side - Branding & Visual */}
         <div className="hidden lg:flex flex-col justify-center items-center p-12 relative">
           <div className="text-center max-w-md">
             {!webViewHeader && (
               <div className="mb-12 text-center">
-                <div className="mb-8">
-                  <img src="/uniware.svg" alt="Uniware Logo" className="h-48 w-48 object-contain mx-auto drop-shadow-2xl" loading="lazy" />
-                  <h1 className="text-[#00547a] font-medium text-lg tracking-wider -mt-20">Copilot</h1>
+                <div className="mb-8 relative inline-block">
+                  <div className="absolute inset-0 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/40 shadow-2xl -inset-3"></div>
+                  <div className="relative p-3">
+                    <img src="/uniware.svg" alt="Uniware Logo" className="h-48 w-48 object-contain mx-auto drop-shadow-2xl" loading="lazy" />
+                  </div>
+                  <h1 className="text-[#00547a] font-medium text-lg tracking-wider mt-4">Copilot</h1>
                 </div>
               </div>
             )}
@@ -72,19 +96,19 @@ const LoginPage: React.FC = () => {
               Next-generation order management platform designed for modern businesses
             </p>
             <div className="grid grid-cols-1 gap-4 text-sm">
-              <div className="bg-white/80 backdrop-blur-md rounded-xl p-4 border border-white/60 shadow-lg">
+              <div className="bg-white/90 backdrop-blur-xl rounded-xl p-4 border border-white/50 shadow-xl hover:shadow-2xl hover:bg-white/95 transition-all duration-300">
                 <div className="flex items-center space-x-3">
                   <div className="w-3 h-3 bg-gradient-to-r from-[#00547a] to-[#0066cc] rounded-full"></div>
                   <span className="text-slate-700 font-medium">AI-Powered Insights</span>
                 </div>
               </div>
-              <div className="bg-white/80 backdrop-blur-md rounded-xl p-4 border border-white/60 shadow-lg">
+              <div className="bg-white/90 backdrop-blur-xl rounded-xl p-4 border border-white/50 shadow-xl hover:shadow-2xl hover:bg-white/95 transition-all duration-300">
                 <div className="flex items-center space-x-3">
                   <div className="w-3 h-3 bg-gradient-to-r from-[#0066cc] to-[#0056b3] rounded-full"></div>
                   <span className="text-slate-700 font-medium">Real-time Analytics</span>
                 </div>
               </div>
-              <div className="bg-white/80 backdrop-blur-md rounded-xl p-4 border border-white/60 shadow-lg">
+              <div className="bg-white/90 backdrop-blur-xl rounded-xl p-4 border border-white/50 shadow-xl hover:shadow-2xl hover:bg-white/95 transition-all duration-300">
                 <div className="flex items-center space-x-3">
                   <div className="w-3 h-3 bg-gradient-to-r from-[#00547a] to-[#0056b3] rounded-full"></div>
                   <span className="text-slate-700 font-medium">Enterprise Security</span>
@@ -95,30 +119,34 @@ const LoginPage: React.FC = () => {
         </div>
 
         {/* Right Side - Login Form */}
-        <div className="flex flex-col justify-center items-center p-6 sm:p-8 lg:p-12 min-h-screen lg:min-h-full safe-area-inset relative">
+        <div className={`flex flex-col justify-center items-center p-6 sm:p-8 lg:p-12 min-h-screen lg:min-h-full relative ${
+          isPWA ? '' : 'safe-area-inset'
+        }`}>
           {/* Mobile Header */}
           <div className="lg:hidden text-center mb-4 sm:mb-6">
             {!webViewHeader && (
               <div className="mb-4 sm:mb-6 text-center">
-                <div className="mb-3 sm:mb-4">
-                  <img src="/uniware.svg" alt="Uniware Logo" className="h-16 w-16 sm:h-20 sm:w-20 object-contain mx-auto drop-shadow-2xl" loading="lazy" />
-                  <h1 className="text-[#00547a] font-medium text-sm sm:text-base tracking-wider -mt-6 sm:-mt-7">Copilot</h1>
+                <div className="mb-3 sm:mb-4 relative">
+                  <div className="relative inline-block">
+                    <div className="absolute inset-0 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/40 shadow-xl -inset-1"></div>
+                    <div className="relative p-1">
+                      <img src="/uniware.svg" alt="Uniware Logo" className="h-20 w-20 object-contain mx-auto drop-shadow-2xl" loading="lazy" />
+                    </div>
+                  </div>
+                  <h1 className="text-[#00547a] font-medium text-base tracking-wider mt-2">Copilot</h1>
                 </div>
               </div>
             )}
           </div>
 
           {/* Login Card */}
-          <div className="w-full max-w-md mx-auto px-4 sm:px-0 flex-shrink-0">
-            <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/60 p-5 sm:p-6 lg:p-8">
-              <div className="text-center mb-5 sm:mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-2">Welcome Back</h2>
-                <p className="text-sm sm:text-base text-slate-600">Sign in to continue</p>
-              </div>
-
-              <form onSubmit={handleLogin} className="space-y-5 sm:space-y-6" noValidate autoComplete="on">
-                <div>
-                  <label htmlFor="accountName" className="block text-sm font-medium text-slate-700 mb-2 select-none">
+          <div className={`mx-auto px-4 sm:px-0 flex-shrink-0 ${
+            isPWA ? 'w-4/5 max-w-sm' : 'w-full max-w-md'
+          }`}>
+            <div className="px-0">
+                <form onSubmit={handleLogin} noValidate autoComplete="on">
+                <div className="mb-6">
+                  <label htmlFor="accountName" className="block text-sm font-medium text-slate-700 mb-3 select-none">
                     Account Name
                   </label>
                   <input
@@ -127,7 +155,7 @@ const LoginPage: React.FC = () => {
                     type="text"
                     value={tenantCode}
                     onChange={(e) => setTenantCode(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/70 backdrop-blur-md border border-white/60 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-[#00547a]/40 focus:border-[#00547a]/60 focus:bg-white/90 hover:bg-white/80 transition-all duration-300 text-slate-800 placeholder-slate-500 min-h-[48px] text-[16px] touch-manipulation select-none"
+                    className="w-full px-0 py-4 bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#00547a] focus:outline-none transition-all duration-300 text-slate-800 placeholder-slate-400 text-[16px] touch-manipulation"
                     placeholder="Enter your account name"
                     required
                     disabled={isLoading}
@@ -138,8 +166,8 @@ const LoginPage: React.FC = () => {
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="username" className="block text-sm font-medium text-slate-700 mb-2 select-none">
+                <div className="mb-6">
+                  <label htmlFor="username" className="block text-sm font-medium text-slate-700 mb-3 select-none">
                     Username
                   </label>
                   <input
@@ -148,7 +176,7 @@ const LoginPage: React.FC = () => {
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/70 backdrop-blur-md border border-white/60 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-[#00547a]/40 focus:border-[#00547a]/60 focus:bg-white/90 hover:bg-white/80 transition-all duration-300 text-slate-800 placeholder-slate-500 min-h-[48px] text-[16px] touch-manipulation select-none"
+                    className="w-full px-0 py-4 bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#00547a] focus:outline-none transition-all duration-300 text-slate-800 placeholder-slate-400 text-[16px] touch-manipulation"
                     placeholder="Enter your username"
                     required
                     disabled={isLoading}
@@ -160,8 +188,8 @@ const LoginPage: React.FC = () => {
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-2 select-none">
+                <div className="mb-6">
+                  <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-3 select-none">
                     Password
                   </label>
                   <div className="relative">
@@ -171,7 +199,7 @@ const LoginPage: React.FC = () => {
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full px-4 py-3 pr-12 bg-white/70 backdrop-blur-md border border-white/60 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-[#00547a]/40 focus:border-[#00547a]/60 focus:bg-white/90 hover:bg-white/80 transition-all duration-300 text-slate-800 placeholder-slate-500 min-h-[48px] text-[16px] touch-manipulation select-none"
+                      className="w-full px-0 py-4 pr-12 bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#00547a] focus:outline-none transition-all duration-300 text-slate-800 placeholder-slate-400 text-[16px] touch-manipulation"
                       placeholder="Enter your password"
                       required
                       disabled={isLoading}
@@ -183,7 +211,7 @@ const LoginPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 p-2 text-slate-400 hover:text-slate-600 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[#00547a]/40 rounded-lg touch-manipulation select-none tap-highlight-transparent min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      className="absolute right-0 top-1/2 transform -translate-y-1/2 p-2 text-slate-400 hover:text-slate-600 transition-colors duration-200 focus:outline-none rounded-lg touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
                       disabled={isLoading}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       tabIndex={0}
@@ -197,10 +225,10 @@ const LoginPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-8">
+                <div className="mt-10">
                   <button
                     type="submit"
-                    className="w-full flex justify-center items-center py-3 sm:py-4 px-6 border border-white/20 rounded-xl sm:rounded-2xl shadow-lg text-[16px] font-medium text-white bg-gradient-to-r from-[#00547a] via-[#0066cc] to-[#0056b3] hover:from-[#0056b3] hover:to-[#0066cc] hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00547a]/40 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 transform active:scale-95 backdrop-blur-sm min-h-[48px] sm:min-h-[52px] touch-manipulation select-none tap-highlight-transparent"
+                    className="w-full flex justify-center items-center py-4 px-6 text-[16px] font-semibold text-white bg-gradient-to-br from-[#00547a] via-[#00547a] to-[#0066cc] hover:from-[#004a6b] hover:to-[#005bb5] focus:ring-2 focus:ring-[#00547a]/40 rounded-xl transition-all duration-300 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation min-h-[52px] transform active:scale-95 shadow-lg hover:shadow-xl hover:shadow-[#00547a]/30"
                     disabled={isLoading}
                     aria-describedby="login-status"
                   >
@@ -243,7 +271,7 @@ const LoginPage: React.FC = () => {
                     {isLoading ? "Signing in, please wait..." : "Ready to sign in"}
                   </div>
                 </div>
-              </form>
+                </form>
             </div>
           </div>
         </div>

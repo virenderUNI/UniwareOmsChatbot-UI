@@ -11,7 +11,7 @@ if (urlTenantCode && urlChatSessionId && urlUserId) {
     localStorage.setItem('webViewHeader','true');
 }
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import ChatContainer from './components/Chat/ChatContainer';
 import LoginPage from './components/Login';
@@ -22,9 +22,27 @@ import OfflineIndicator from './components/OfflineIndicator';
 
 const AppContent: React.FC = () => {
   const { isAuthenticated } = useAuth();
+  const [isPWA, setIsPWA] = useState<boolean>(false);
+
+  // Detect PWA mode
+  useEffect(() => {
+    const checkPWAMode = () => {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+      const isIOSStandalone = (window.navigator as any).standalone === true;
+      setIsPWA(isStandalone || isIOSStandalone);
+    };
+    
+    checkPWAMode();
+    
+    // Listen for display mode changes
+    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    mediaQuery.addListener(checkPWAMode);
+    
+    return () => mediaQuery.removeListener(checkPWAMode);
+  }, []);
 
   return (
-    <div className="h-screen w-full bg-gradient-to-br from-slate-50 to-white p-0 sm:p-4 safe-area-inset" style={{ height: '100dvh', minHeight: '100dvh' }}>
+    <div className="h-screen w-full p-0 sm:p-4 safe-area-inset bg-gradient-to-br from-slate-50/30 via-white/90 to-blue-50/20 backdrop-blur-sm" style={{ height: '100dvh', minHeight: '100dvh' }}>
       <div className="flex flex-col h-full w-full max-w-4xl sm:max-w-5xl mx-auto">
         <Routes>
           <Route

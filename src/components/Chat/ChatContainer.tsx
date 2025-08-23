@@ -21,11 +21,12 @@ const ChatContainer: React.FC = () => {
   });
   const [userName, setUserName] = useState<string>('');
   const [typedMessageIds, setTypedMessageIds] = useState<Set<string>>(new Set());
+  const [isPWA, setIsPWA] = useState<boolean>(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   
   // Enhanced autoscroll for typewriter effect
-  const { scrollElementRef, scrollToBottom, startTypingScroll } = useAutoScroll({
+  const { scrollElementRef, scrollToBottom } = useAutoScroll({
     enabled: true,
     behavior: 'smooth',
     threshold: 100,
@@ -38,32 +39,31 @@ const ChatContainer: React.FC = () => {
     }
   }, [scrollElementRef]);
 
-  // Throttled scroll callback to reduce frequency during typing
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-  }, []);
-  
+  // Simple scroll callback for typewriter effect
   const handleTypingScroll = useCallback(() => {
-    // Throttle scroll calls to every 100ms during typing
-    if (scrollTimeoutRef.current) {
-      clearTimeout(scrollTimeoutRef.current);
-    }
-    
-    scrollTimeoutRef.current = setTimeout(() => {
-      scrollToBottom();
-    }, 50); // Reduced frequency but still responsive
+    scrollToBottom();
   }, [scrollToBottom]);
 
   // Callback when a message finishes typing
   const handleTypingComplete = useCallback((messageId: string) => {
     setTypedMessageIds(prev => new Set([...prev, messageId]));
+  }, []);
+
+  // Detect PWA mode
+  useEffect(() => {
+    const checkPWAMode = () => {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+      const isIOSStandalone = (window.navigator as any).standalone === true;
+      setIsPWA(isStandalone || isIOSStandalone);
+    };
+    
+    checkPWAMode();
+    
+    // Listen for display mode changes
+    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    mediaQuery.addListener(checkPWAMode);
+    
+    return () => mediaQuery.removeListener(checkPWAMode);
   }, []);
 
 
@@ -86,28 +86,12 @@ const ChatContainer: React.FC = () => {
   // Event-driven keyboard detection using Visual Viewport API
   useEffect(() => {
     const handleKeyboardOpen = () => {
-      // Keyboard has opened, ensure text area is visible
-      const textarea = document.querySelector('textarea') as HTMLTextAreaElement;
-      const chatContainer = messagesContainerRef.current;
-      
-      if (textarea && document.activeElement === textarea) {
-        // Scroll the input area into view
-        textarea.scrollIntoView({ 
-          behavior: 'smooth', 
-          block: 'end',
-          inline: 'nearest'
-        });
-        
-        // Scroll chat container to bottom
-        if (chatContainer) {
-          chatContainer.scrollTop = chatContainer.scrollHeight;
-        }
-        
-        // Also scroll window to ensure visibility
-        window.scrollTo({
-          top: document.body.scrollHeight,
-          behavior: 'smooth'
-        });
+      // Keyboard has opened, use the centralized scroll system
+      if (document.activeElement?.tagName === 'TEXTAREA') {
+        // Give slight delay for keyboard to open then scroll
+        setTimeout(() => {
+          scrollToBottom(true);
+        }, 300);
       }
     };
 
@@ -136,20 +120,13 @@ const ChatContainer: React.FC = () => {
     };
   }, []);
 
-  // Enhanced auto-scroll to bottom when new messages arrive
+  // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     if (chatState.messages.length > 0) {
-      // Initial scroll when message is added
-      setTimeout(() => scrollToBottom(true), 100);
-
-      // Start continuous scrolling for bot messages (typewriter effect)
-      const lastMessage = chatState.messages[chatState.messages.length - 1];
-      if (lastMessage?.sender === 'bot') {
-        const cleanup = startTypingScroll();
-        return cleanup;
-      }
+      // Force scroll to bottom for new messages
+      scrollToBottom(true);
     }
-  }, [chatState.messages, scrollToBottom, startTypingScroll]);
+  }, [chatState.messages.length, scrollToBottom]);
 
   const handleSendMessage = async (messageText: string) => {
     if (!messageText.trim() || !isAuthenticated || !sessionId || !userId || !tenantCode) return;
@@ -223,41 +200,46 @@ const ChatContainer: React.FC = () => {
 
 
   return (
-    <div className="h-full w-full flex flex-col bg-gradient-to-br from-slate-50/80 via-white/90 to-blue-50/80 backdrop-blur-sm rounded-none sm:rounded-2xl shadow-2xl overflow-hidden border-0 sm:border sm:border-white/30 safe-area-inset touch-manipulation" style={{ height: '100dvh' }}>
+    <div className="h-full w-full relative rounded-none sm:rounded-2xl shadow-2xl overflow-hidden border-0 sm:border sm:border-slate-200 safe-area-inset touch-manipulation bg-white" style={{ height: '100dvh' }}>
+      
       {/* Modern Header - Always visible */}
-      <div className="flex-shrink-0 bg-white/80 backdrop-blur-xl px-4 sm:px-6 py-2 sm:py-2 landscape:py-1 landscape:px-4 relative overflow-hidden border-b border-white/60 shadow-xl safe-area-inset-top min-h-[60px] sm:min-h-[80px] touch-manipulation">
-        {/* Glass overlay with brand tint */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#00547a]/20 via-[#0066cc]/15 to-[#00547a]/20 pointer-events-none"></div>
+      <div className={`flex-shrink-0 px-4 sm:px-6 py-3 sm:py-2 landscape:py-2 landscape:px-4 relative overflow-hidden touch-manipulation bg-white border-b border-slate-200 ${
+        isPWA ? 'pt-safe-area-top' : 'safe-area-inset-top'
+      }`}>
         
-        <div className="relative flex items-center justify-between h-full w-full">
+        <div className={`relative flex items-center justify-between h-full w-full ${
+          isPWA ? 'pt-2' : ''
+        }`}>
           {/* Mobile Layout */}
           <div className="flex items-center space-x-3 sm:hidden">
             <div className="sm:hidden landscape:hidden">
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-white/90 backdrop-blur-sm rounded-lg border border-[#00547a]/30 shadow-lg"></div>
-                  <div className="relative p-2">
+              <div className="flex items-center gap-3">
+                <div className={`relative flex-shrink-0 ${isPWA ? 'flex items-center justify-center' : ''}`}>
+                  <div className="absolute inset-0 bg-white rounded-lg border border-slate-200 shadow-xl"></div>
+                  <div className="relative p-1.5 flex items-center justify-center">
                     <img
                       src="/uniware.svg"
                       alt="Uniware"
-                      className="w-16 h-16 object-contain drop-shadow-xl"
+                      className="w-12 h-12 object-contain drop-shadow-xl"
                       style={{ height: '100%', maxHeight: '100%' }}
                     />
                   </div>
                 </div>
-                <h1 className="text-[#00547a] font-semibold text-sm tracking-wide leading-tight">
-                  Copilot
-                </h1>
+                <div className="flex flex-col">
+                  <h1 className="text-[#00547a] font-semibold text-sm tracking-wide leading-tight">
+                    Copilot
+                  </h1>
+                </div>
               </div>
             </div>
           </div>
           
           {/* Desktop Layout */}
           <div className="hidden sm:flex items-center justify-between w-full">
-            <div className="flex flex-col items-center gap-2">
+            <div className={`flex flex-col items-center gap-2 ${isPWA ? 'justify-center' : ''}`}>
               <div className="relative">
-                <div className="absolute inset-0 bg-white/90 backdrop-blur-sm rounded-2xl border border-[#00547a]/30 shadow-lg"></div>
-                <div className="relative p-3">
+                <div className="absolute inset-0 bg-white rounded-2xl border border-slate-200 shadow-xl"></div>
+                <div className="relative p-3 flex items-center justify-center">
                   <img
                     src="/uniware.svg"
                     alt="Uniware"
@@ -266,7 +248,7 @@ const ChatContainer: React.FC = () => {
                   />
                 </div>
               </div>
-              <h1 className="text-[#00547a] font-semibold text-sm tracking-wide leading-tight">
+              <h1 className="text-[#00547a] font-semibold text-sm tracking-wide leading-tight -mt-1">
                 Copilot
               </h1>
             </div>
@@ -286,10 +268,10 @@ const ChatContainer: React.FC = () => {
           {/* Mobile User greeting on the right */}
           <div className="flex items-center sm:hidden">
             <div className="sm:hidden landscape:hidden text-right">
-              <p className="text-slate-600 text-xs font-normal">
+              <p className="text-xs font-normal leading-tight text-slate-600">
                 {userName ? 'Welcome back' : 'Welcome'}
               </p>
-              <p className="text-[#00547a] font-semibold text-sm">
+              <p className="font-semibold text-sm leading-tight text-[#00547a]">
                 {userName || 'Guest'}
               </p>
             </div>
@@ -297,21 +279,21 @@ const ChatContainer: React.FC = () => {
         </div>
       </div>
 
-      {/* Scrollable Messages Area */}
+      {/* Full Scrollable Messages Area */}
       <div 
         ref={messagesContainerRef}
-        className="flex-1 min-h-0 bg-gradient-to-b from-slate-50/50 via-white/70 to-blue-50/40 backdrop-blur-sm chat-scroll-container"
-        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="absolute inset-x-0 top-[70px] sm:top-[80px] bottom-0 chat-scroll-container pb-24 sm:pb-20"
+        style={{ 
+          WebkitOverflowScrolling: 'touch'
+        }}
       >
-
-
         {/* Welcome Section - Always show but compact when messages exist */}
         <div className={`${chatState.messages.length === 0 ? 'py-6 sm:py-12 landscape:py-6' : 'py-3 sm:py-4 landscape:py-2'} transition-all duration-300`}>
           <div className="max-w-lg mx-auto text-center px-4">
             {/* Icon - Always show but smaller when messages exist */}
-            <div className={`${chatState.messages.length === 0 ? 'w-12 h-12 sm:w-16 sm:h-16 landscape:w-14 landscape:h-14 mb-4 sm:mb-6 landscape:mb-4' : 'w-8 h-8 sm:w-10 sm:h-10 landscape:w-8 landscape:h-8 mb-2 sm:mb-3 landscape:mb-2'} mx-auto bg-gradient-to-br from-[#00547a] via-[#0066cc] to-[#0056b3] rounded-2xl flex items-center justify-center shadow-xl backdrop-blur-sm border border-white/20 transition-all duration-300`}>
-              <svg className={`${chatState.messages.length === 0 ? 'w-6 h-6 sm:w-8 sm:h-8 landscape:w-7 landscape:h-7' : 'w-4 h-4 sm:w-5 sm:h-5 landscape:w-4 landscape:h-4'} text-white transition-all duration-300`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            <div className={`${chatState.messages.length === 0 ? 'w-12 h-12 sm:w-16 sm:h-16 landscape:w-14 landscape:h-14 mb-4 sm:mb-6 landscape:mb-4' : 'w-8 h-8 sm:w-10 sm:h-10 landscape:w-8 landscape:h-8 mb-2 sm:mb-3 landscape:mb-2'} mx-auto bg-gradient-to-br from-[#1f87c2] via-[#0066cc] to-[#004d9f] rounded-2xl flex items-center justify-center shadow-xl border border-slate-200 transition-all duration-300`}>
+              <svg className={`${chatState.messages.length === 0 ? 'w-6 h-6 sm:w-8 sm:h-8 landscape:w-7 landscape:h-7' : 'w-4 h-4 sm:w-5 sm:h-5 landscape:w-4 landscape:h-4'} text-white drop-shadow transition-all duration-300`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
             </div>
 
@@ -331,7 +313,7 @@ const ChatContainer: React.FC = () => {
             {/* Compact Action Sections - Only show when no messages */}
             {chatState.messages.length === 0 && (
               <div className="space-y-4 sm:space-y-6 landscape:space-y-4">
-                <div className="bg-white/70 sm:bg-white/60 backdrop-blur-sm sm:backdrop-blur-md rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/50 sm:border-white/40 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/75 active:bg-white/80 touch-manipulation">
+                <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/60 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/90 active:bg-white/90 touch-manipulation">
                   <h4 className="text-sm sm:text-base landscape:text-sm font-semibold text-[#00547a] mb-2 sm:mb-3 landscape:mb-2 flex items-center justify-center gap-2">
                     <span>💡</span> Quick Actions
                   </h4>
@@ -351,7 +333,7 @@ const ChatContainer: React.FC = () => {
                   </ul>
                 </div>
 
-                <div className="bg-white/70 sm:bg-white/60 backdrop-blur-sm sm:backdrop-blur-md rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/50 sm:border-white/40 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/75 active:bg-white/80 touch-manipulation">
+                <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/60 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/90 active:bg-white/90 touch-manipulation">
                   <h4 className="text-sm sm:text-base landscape:text-sm font-semibold text-[#00547a] mb-2 sm:mb-3 landscape:mb-2 flex items-center justify-center gap-2">
                     <span>🚀</span> Order Processing Tasks
                   </h4>
@@ -426,24 +408,28 @@ const ChatContainer: React.FC = () => {
           </div>
         )}
 
-
-
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Fixed Input Area */}
-      <div className={`flex-shrink-0 bg-white/70 backdrop-blur-md border-t border-white/40 chat-input-area safe-area-inset-bottom shadow-md touch-manipulation ${chatState.messages.length > 0 ? 'py-0 px-0.5 sm:py-0.5 sm:px-1 landscape:py-0 landscape:px-0.5' : 'py-0.5 px-1 sm:py-1 sm:px-1.5 landscape:py-0.5 landscape:px-0.5'}`}>
-        {isAuthenticated ? (
-          <ChatInput
-            onSendMessage={handleSendMessage}
-            disabled={chatState.isLoading || !isAuthenticated}
-            hasMessages={chatState.messages.length > 0}
-          />
-        ) : (
-          <div className="flex items-center justify-center h-8 sm:h-12 landscape:h-8 text-gray-500 text-xs sm:text-sm landscape:text-xs">
-            Please log in to send messages
-          </div>
-        )}
+      {/* Enhanced Floating Input Area */}
+      <div className={`absolute bottom-0 left-0 right-0 z-50 ${isPWA ? 'pb-4' : 'safe-area-inset-bottom'}`}>
+        {/* Removed backdrop fade for floating effect */}
+        
+        {/* Input container with enhanced positioning */}
+        <div className="relative mx-4 mb-4 sm:mx-6 sm:mb-6">
+          
+          {isAuthenticated ? (
+            <ChatInput
+              onSendMessage={handleSendMessage}
+              disabled={chatState.isLoading || !isAuthenticated}
+              hasMessages={chatState.messages.length > 0}
+            />
+          ) : (
+            <div className="relative flex items-center justify-center h-12 bg-white rounded-2xl border border-slate-200 text-gray-500 text-sm shadow-xl shadow-slate-900/10">
+              <span className="relative">Please log in to send messages</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
