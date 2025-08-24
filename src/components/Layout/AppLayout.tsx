@@ -18,7 +18,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     <div className="h-screen w-full bg-gradient-to-br from-slate-50/30 via-white/90 to-blue-50/20">
       {/* Container */}
       <div className={`h-full w-full ${deviceInfo.isPWA ? 'p-0' : 'p-2 sm:p-4'}`}>
-        <div className="flex flex-col h-full w-full max-w-4xl sm:max-w-5xl mx-auto bg-white rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border sm:border-slate-200">
+        <div className={`flex flex-col h-full w-full ${deviceInfo.isDesktop ? 'ml-64 max-w-none' : 'max-w-4xl sm:max-w-5xl mx-auto'} bg-white rounded-none sm:rounded-2xl ${deviceInfo.isDesktop ? 'shadow-lg' : 'shadow-2xl'} border-0 sm:border sm:border-slate-200`}>
           
           {/* Header */}
           <header className={`flex-shrink-0 px-4 sm:px-6 py-3 sm:py-4 modern-header glass-header header-fade-in ${

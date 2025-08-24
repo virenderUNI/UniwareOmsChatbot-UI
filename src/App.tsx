@@ -14,7 +14,7 @@ if (urlTenantCode && urlChatSessionId && urlUserId) {
 import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './components/AuthContext';
-import { AppLayout } from './components/Layout';
+import { AppLayout, AuthenticatedLayout } from './components/Layout';
 import { Dashboard, ChatContainer, LoginPage } from './pages';
 import ErrorToastProvider from './components/ErrorToastProvider';
 import { authStore } from './core/state/stores/AuthStore';
@@ -69,9 +69,9 @@ const AppContent: React.FC = () => {
         path="/"
         element={
           isAuthenticated ? (
-            <AppLayout>
+            <AuthenticatedLayout>
               <ChatContainer />
-            </AppLayout>
+            </AuthenticatedLayout>
           ) : (
             <Navigate to="/login" replace />
           )
@@ -81,9 +81,9 @@ const AppContent: React.FC = () => {
         path="/dashboard"
         element={
           isAuthenticated ? (
-            <AppLayout>
+            <AuthenticatedLayout>
               <Dashboard />
-            </AppLayout>
+            </AuthenticatedLayout>
           ) : (
             <Navigate to="/login" replace />
           )

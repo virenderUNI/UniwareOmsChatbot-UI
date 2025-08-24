@@ -7,16 +7,17 @@ interface AuthContextType {
   userId: string | null;
   tenantCode: string | null;
   authSessionId: string | null;
+  uniwareAccessToken: string | null;
   isAuthenticated: boolean;
   isInitialized: boolean;
   isLoading: boolean;
   error: string | null;
   displayName: string;
-  login: (userId: string, tenantCode: string, authSessionId: string) => Promise<void>;
+  login: (userId: string, tenantCode: string, authSessionId: string, uniwareAccessToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   verifySession: () => Promise<void>;
   refreshSession: () => Promise<void>;
-  setCredentials: (userId: string, tenantCode: string, authSessionId: string) => void;
+  setCredentials: (userId: string, tenantCode: string, authSessionId: string, uniwareAccessToken?: string) => void;
   clearCredentials: () => void;
   getDisplayName: () => string;
   // Enhanced centralized methods
@@ -160,14 +161,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     userId: authState.userId,
     tenantCode: authState.tenantCode,
     authSessionId: authState.authSessionId,
+    uniwareAccessToken: authState.uniwareAccessToken,
     isAuthenticated: authState.isAuthenticated,
     isInitialized: authState.isInitialized,
     isLoading: authState.isLoading,
     error: authState.error,
     displayName: beautifyDisplayName(authState.userId),
-    login: async (userId: string, tenantCode: string, authSessionId: string) => {
+    login: async (userId: string, tenantCode: string, authSessionId: string, uniwareAccessToken?: string) => {
       try {
-        await authActions.login({ userId, tenantCode, sessionId: authSessionId });
+        await authActions.login({ userId, tenantCode, sessionId: authSessionId, uniwareAccessToken });
       } catch (error) {
         handleAuthError(error instanceof Error ? error : new Error('Login failed'), false);
         throw error;
@@ -202,8 +204,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw error;
       }
     },
-    setCredentials: (userId: string, tenantCode: string, authSessionId: string) => {
-      authActions.setCredentials({ userId, tenantCode, sessionId: authSessionId });
+    setCredentials: (userId: string, tenantCode: string, authSessionId: string, uniwareAccessToken?: string) => {
+      authActions.setCredentials({ userId, tenantCode, sessionId: authSessionId, uniwareAccessToken });
     },
     clearCredentials: authActions.clearCredentials,
     getDisplayName: () => beautifyDisplayName(authState.userId),

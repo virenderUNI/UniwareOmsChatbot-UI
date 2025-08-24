@@ -298,21 +298,23 @@ const NavMenu: React.FC = () => {
   ];
 
   return (
-    <div className="relative" ref={menuRef}>
-      {/* Navigation Trigger Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsOpen(true);
-        }}
-        className="relative z-50 w-10 h-10 sm:w-12 sm:h-12 rounded-full transition-all duration-200 flex items-center justify-center modern-nav-button group"
-        aria-label="Open navigation menu"
-        style={{ minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
-      >
-        <span className="text-sm sm:text-base font-semibold text-white transition-all duration-200 group-hover:scale-110">
-          {getInitials(displayName)}
-        </span>
-      </button>
+    <>
+      {/* Mobile/Tablet Navigation Trigger Button */}
+      {(deviceInfo.isMobile || deviceInfo.isTablet) && (
+        <div className="relative" ref={menuRef}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsOpen(true);
+            }}
+            className="relative z-50 w-10 h-10 sm:w-12 sm:h-12 rounded-full transition-all duration-200 flex items-center justify-center modern-nav-button group"
+            aria-label="Open navigation menu"
+            style={{ minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
+          >
+            <span className="text-sm sm:text-base font-semibold text-white transition-all duration-200 group-hover:scale-110">
+              {getInitials(displayName)}
+            </span>
+          </button>
 
       {/* PWA Navigation Controls (when in PWA mode) */}
       {deviceInfo.isPWA && navigationHistory.length > 1 && (
@@ -344,200 +346,120 @@ const NavMenu: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile Navigation Drawer */}
-      {deviceInfo.isMobile ? (
-        <Transition.Root show={isOpen} as={Fragment}>
-          <Dialog as="div" className="relative z-[9999]" onClose={setIsOpen}>
-            <Transition.Child
-              as={Fragment}
-              enter="ease-in-out duration-300"
-              enterFrom="opacity-0"
-              enterTo="opacity-100"
-              leave="ease-in-out duration-300"
-              leaveFrom="opacity-100"
-              leaveTo="opacity-0"
-            >
-              <div className="fixed inset-0 mobile-nav-backdrop transition-opacity" />
-            </Transition.Child>
+          {/* Mobile/Tablet Navigation Drawer */}
+          <Transition.Root show={isOpen} as={Fragment}>
+            <Dialog as="div" className="relative z-[9999]" onClose={setIsOpen}>
+              <Transition.Child
+                as={Fragment}
+                enter="ease-in-out duration-300"
+                enterFrom="opacity-0"
+                enterTo="opacity-100"
+                leave="ease-in-out duration-300"
+                leaveFrom="opacity-100"
+                leaveTo="opacity-0"
+              >
+                <div className="fixed inset-0 mobile-nav-backdrop transition-opacity" />
+              </Transition.Child>
 
-            <div className="fixed inset-0 overflow-hidden">
-              <div className="absolute inset-0 overflow-hidden">
-                <div className="pointer-events-none fixed inset-y-0 left-0 flex max-w-full">
-                  <Transition.Child
-                    as={Fragment}
-                    enter="transform transition ease-in-out duration-300"
-                    enterFrom="-translate-x-full"
-                    enterTo="translate-x-0"
-                    leave="transform transition ease-in-out duration-300"
-                    leaveFrom="translate-x-0"
-                    leaveTo="-translate-x-full"
-                  >
-                    <Dialog.Panel className="pointer-events-auto relative mobile-nav-drawer">
-                      <div className="flex h-full flex-col bg-white">
-                        {/* Header */}
-                        <div className="flex items-center justify-between mobile-nav-header border-b border-slate-200 bg-gradient-to-r from-[#00547a] to-[#0066cc] text-white">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                              <span className="text-sm font-semibold text-white">
-                                {getInitials(displayName)}
-                              </span>
+              <div className="fixed inset-0 overflow-hidden">
+                <div className="absolute inset-0 overflow-hidden">
+                  <div className="pointer-events-none fixed inset-y-0 left-0 flex max-w-full">
+                    <Transition.Child
+                      as={Fragment}
+                      enter="transform transition ease-in-out duration-300"
+                      enterFrom="-translate-x-full"
+                      enterTo="translate-x-0"
+                      leave="transform transition ease-in-out duration-300"
+                      leaveFrom="translate-x-0"
+                      leaveTo="-translate-x-full"
+                    >
+                      <Dialog.Panel className="pointer-events-auto relative mobile-nav-drawer">
+                        <div className="flex h-full flex-col bg-white">
+                          {/* Header */}
+                          <div className="flex items-center justify-between mobile-nav-header border-b border-slate-200 bg-gradient-to-r from-[#00547a] to-[#0066cc] text-white">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                                <span className="text-sm font-semibold text-white">
+                                  {getInitials(displayName)}
+                                </span>
+                              </div>
+                              <div>
+                                <p className="font-semibold text-sm">
+                                  {displayName || 'Guest User'}
+                                </p>
+                                <p className="text-xs text-white/80">
+                                  Uniware Copilot
+                                </p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="font-semibold text-sm">
-                                {displayName || 'Guest User'}
-                              </p>
-                              <p className="text-xs text-white/80">
-                                Uniware Copilot
-                              </p>
-                            </div>
+                            <button
+                              onClick={() => setIsOpen(false)}
+                              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+                            >
+                              <Icon name="close" className="w-5 h-5" />
+                            </button>
                           </div>
-                          <button
-                            onClick={() => setIsOpen(false)}
-                            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-                          >
-                            <Icon name="close" className="w-5 h-5" />
-                          </button>
-                        </div>
 
-                        {/* Navigation Items */}
-                        <div className="flex-1 overflow-y-auto mobile-nav-content">
-                          <div className="space-y-1">
-                            {menuItems.map((item) => (
+                          {/* Navigation Items */}
+                          <div className="flex-1 overflow-y-auto mobile-nav-content">
+                            <div className="space-y-1">
+                              {menuItems.map((item) => (
+                                <motion.button
+                                  key={item.id}
+                                  onClick={item.action}
+                                  disabled={item.disabled}
+                                  className={`w-full mobile-nav-item text-left flex items-center space-x-3 rounded-lg transition-all duration-200 ${
+                                    item.disabled
+                                      ? 'text-slate-400 cursor-not-allowed'
+                                      : 'text-slate-700 hover:bg-[#00547a]/5 active:bg-[#00547a]/10'
+                                  }`}
+                                  whileHover={{ scale: item.disabled ? 1 : 1.02 }}
+                                  whileTap={{ scale: item.disabled ? 1 : 0.98 }}
+                                >
+                                  <div className="w-8 h-8 flex items-center justify-center">
+                                    <Icon name={item.icon} className="w-5 h-5" />
+                                  </div>
+                                  <div className="flex-1">
+                                    <p className="font-medium text-sm">{item.label}</p>
+                                    {item.disabled && (
+                                      <p className="text-xs text-slate-400 mt-0.5">Coming Soon</p>
+                                    )}
+                                  </div>
+                                  {!item.disabled && (
+                                    <Icon name="chevronRight" className="w-4 h-4 text-slate-400" />
+                                  )}
+                                </motion.button>
+                              ))}
+                            </div>
+
+                            {/* Logout Button */}
+                            <div className="mt-6 pt-4 border-t border-slate-200">
                               <motion.button
-                                key={item.id}
-                                onClick={item.action}
-                                disabled={item.disabled}
-                                className={`w-full mobile-nav-item text-left flex items-center space-x-3 rounded-lg transition-all duration-200 ${
-                                  item.disabled
-                                    ? 'text-slate-400 cursor-not-allowed'
-                                    : 'text-slate-700 hover:bg-[#00547a]/5 active:bg-[#00547a]/10'
-                                }`}
-                                whileHover={{ scale: item.disabled ? 1 : 1.02 }}
-                                whileTap={{ scale: item.disabled ? 1 : 0.98 }}
+                                onClick={handleLogout}
+                                className="w-full mobile-nav-item text-left flex items-center space-x-3 rounded-lg text-slate-600 hover:bg-slate-50 active:bg-slate-100 transition-all duration-200"
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
                               >
                                 <div className="w-8 h-8 flex items-center justify-center">
-                                  <Icon name={item.icon} className="w-5 h-5" />
+                                  <Icon name="logout" className="w-5 h-5" />
                                 </div>
                                 <div className="flex-1">
-                                  <p className="font-medium text-sm">{item.label}</p>
-                                  {item.disabled && (
-                                    <p className="text-xs text-slate-400 mt-0.5">Coming Soon</p>
-                                  )}
+                                  <p className="font-medium text-sm">Logout</p>
                                 </div>
-                                {!item.disabled && (
-                                  <Icon name="chevronRight" className="w-4 h-4 text-slate-400" />
-                                )}
                               </motion.button>
-                            ))}
-                          </div>
-
-                          {/* Logout Button */}
-                          <div className="mt-6 pt-4 border-t border-slate-200">
-                            <motion.button
-                              onClick={handleLogout}
-                              className="w-full mobile-nav-item text-left flex items-center space-x-3 rounded-lg text-slate-600 hover:bg-slate-50 active:bg-slate-100 transition-all duration-200"
-                              whileHover={{ scale: 1.02 }}
-                              whileTap={{ scale: 0.98 }}
-                            >
-                              <div className="w-8 h-8 flex items-center justify-center">
-                                <Icon name="logout" className="w-5 h-5" />
-                              </div>
-                              <div className="flex-1">
-                                <p className="font-medium text-sm">Logout</p>
-                              </div>
-                            </motion.button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </Dialog.Panel>
-                  </Transition.Child>
-                </div>
-              </div>
-            </div>
-          </Dialog>
-        </Transition.Root>
-      ) : (
-        /* Desktop Dropdown */
-        <AnimatePresence>
-          {isOpen && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
-                onClick={() => setIsOpen(false)}
-              />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                transition={{ duration: 0.2 }}
-                className="absolute left-0 top-full mt-2 z-50 w-64 bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden"
-              >
-                {/* Desktop User Info Header */}
-                <div className="px-4 py-4 border-b border-slate-100 bg-gradient-to-r from-[#00547a] to-[#0066cc] text-white">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                      <span className="text-sm font-semibold text-white">
-                        {getInitials(displayName)}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm truncate">
-                        {displayName || 'Guest User'}
-                      </p>
-                      <p className="text-xs text-white/80 truncate">
-                        Uniware Copilot
-                      </p>
-                    </div>
+                      </Dialog.Panel>
+                    </Transition.Child>
                   </div>
                 </div>
-
-                {/* Desktop Menu Items */}
-                <div className="py-1 max-h-60 overflow-y-auto">
-                  {menuItems.map((item) => (
-                    <motion.button
-                      key={item.id}
-                      onClick={item.action}
-                      disabled={item.disabled}
-                      className={`w-full px-3 py-2 text-left flex items-center space-x-3 transition-all duration-200 ${
-                        item.disabled
-                          ? 'text-slate-400 cursor-not-allowed'
-                          : 'text-slate-700 hover:bg-[#00547a]/5 active:bg-[#00547a]/10'
-                      }`}
-                      whileHover={{ x: 4 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      <Icon name={item.icon} className="w-4 h-4 flex-shrink-0" />
-                      <span className="font-medium text-sm flex-1">{item.label}</span>
-                      {item.disabled ? (
-                        <span className="text-xs text-slate-400 flex-shrink-0">Soon</span>
-                      ) : (
-                        <Icon name="chevronRight" className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                      )}
-                    </motion.button>
-                  ))}
-                </div>
-
-                {/* Desktop Logout Button */}
-                <div className="border-t border-slate-100 p-1">
-                  <motion.button
-                    onClick={handleLogout}
-                    className="w-full px-3 py-2 text-left flex items-center space-x-3 text-slate-600 hover:bg-slate-50 active:bg-slate-100 transition-all duration-200 rounded-lg"
-                    whileHover={{ x: 4 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    <Icon name="logout" className="w-4 h-4 flex-shrink-0" />
-                    <span className="font-medium text-sm flex-1">Logout</span>
-                  </motion.button>
-                </div>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
+              </div>
+            </Dialog>
+          </Transition.Root>
+        </div>
       )}
-    </div>
+    </>
   );
 };
 

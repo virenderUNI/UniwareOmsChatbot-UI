@@ -80,7 +80,9 @@ const LoginPage: React.FC = () => {
 
       // If login is successful, set the credentials in the auth store
       if (response && response.userId && response.sessionId) {
-        await login(response.userId, tenantCode, response.sessionId); // This is the auth session ID
+        // Handle the uniware_access_token from the response (it might be empty string)
+        const uniwareToken = response.uniware_access_token || response.uniwareAccessToken;
+        await login(response.userId, tenantCode, response.sessionId, uniwareToken || undefined);
       } else {
         throw new Error('Login response missing required fields (userId or sessionId)');
       }
@@ -102,10 +104,16 @@ const LoginPage: React.FC = () => {
   return (
     <div className={`h-full w-full overflow-hidden relative border-0 sm:border sm:border-white/30 shadow-2xl sm:rounded-2xl ${
       isPWA ? 'pt-safe-area-top bg-white' : 'bg-gradient-to-br from-slate-50/80 via-white/90 to-blue-50/80 backdrop-blur-sm safe-area-inset-top'
-    }`} style={{ minHeight: '100dvh' }}>
+    }`} style={{ 
+      minHeight: '100dvh',
+      height: '100dvh'
+    }}>
       
       {/* Main Content Grid */}
-      <div className="relative h-full grid lg:grid-cols-2 min-h-screen lg:min-h-full overflow-y-auto bg-gradient-to-br from-slate-50/20 via-white/95 to-blue-50/10 backdrop-blur-sm" style={{ minHeight: '100dvh' }}>
+      <div className="relative h-full grid lg:grid-cols-2 min-h-screen lg:min-h-full overflow-y-auto bg-gradient-to-br from-slate-50/20 via-white/95 to-blue-50/10 backdrop-blur-sm" style={{ 
+        minHeight: '100dvh',
+        height: '100dvh'
+      }}>
         {/* Left Side - Branding & Visual */}
         <div className="hidden lg:flex flex-col justify-center items-center p-12 relative">
           <div className="text-center max-w-md">
@@ -149,7 +157,13 @@ const LoginPage: React.FC = () => {
         {/* Right Side - Login Form */}
         <div className={`flex flex-col justify-center items-center p-4 sm:p-6 lg:p-12 min-h-screen lg:min-h-full relative ${
           isPWA ? '' : 'safe-area-inset'
-        }`} style={{ minHeight: '100dvh' }}>
+        }`} style={{ 
+          minHeight: '100dvh',
+          height: '100dvh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
           {/* Mobile Header */}
           <div className="lg:hidden text-center mb-4 sm:mb-6">
             {!webViewHeader && (

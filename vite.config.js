@@ -23,6 +23,18 @@ export default defineConfig(({ command, mode }) => {
             target: 'http://localhost:8001',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/local-api/, ''),
+          },
+          // Proxy for Uniware API to avoid CORS issues
+          '/uniware-api': {
+            target: 'https://hoadstaging.unicommerce.com',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/uniware-api/, ''),
+            configure: (proxy, options) => {
+              proxy.on('proxyReq', (proxyReq, req, res) => {
+                // Log proxy requests for debugging
+                console.log('Proxying to Uniware:', req.method, req.url);
+              });
+            }
           }
         }
       })

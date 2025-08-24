@@ -20,6 +20,8 @@ export interface AuthResponse {
   sessionId: string;
   message?: string;
   userName?: string;
+  uniwareAccessToken?: string;
+  uniware_access_token?: string; // Handle snake_case from API response
 }
 
 export class AuthService {
@@ -46,7 +48,11 @@ export class AuthService {
       });
 
       // Log successful login response
-      console.log('Login successful:', { userId: response.userId, sessionId: response.sessionId });
+      console.log('Login successful:', { 
+        userId: response.userId, 
+        sessionId: response.sessionId,
+        uniwareAccessToken: response.uniwareAccessToken ? '***' : undefined 
+      });
 
       // Handle different response structures
       if (response && typeof response === 'object') {
@@ -243,13 +249,19 @@ export class AuthService {
   /**
    * Validate session locally
    */
-  validateSessionLocally(): LoginCredentials | null {
+  validateSessionLocally(): (LoginCredentials & { uniwareAccessToken?: string }) | null {
     const tenantCode = localStorage.getItem('tenantCode');
     const sessionId = localStorage.getItem('authSessionId'); // Renamed for clarity
     const userId = localStorage.getItem('userId');
+    const uniwareAccessToken = localStorage.getItem('uniwareAccessToken');
 
     if (tenantCode && sessionId && userId) {
-      return { tenantCode, sessionId, userId };
+      return { 
+        tenantCode, 
+        sessionId, 
+        userId,
+        uniwareAccessToken: uniwareAccessToken && uniwareAccessToken.trim() !== '' ? uniwareAccessToken : undefined
+      };
     }
 
     return null;
@@ -258,10 +270,18 @@ export class AuthService {
   /**
    * Save session data locally
    */
-  saveSessionLocally(credentials: LoginCredentials): void {
+  saveSessionLocally(credentials: LoginCredentials & { uniwareAccessToken?: string }): void {
     localStorage.setItem('tenantCode', credentials.tenantCode);
     localStorage.setItem('authSessionId', credentials.sessionId); // Renamed for clarity
     localStorage.setItem('userId', credentials.userId);
+    
+    // Handle uniware access token - save if it exists and is not empty
+    if (credentials.uniwareAccessToken && credentials.uniwareAccessToken.trim() !== '') {
+      localStorage.setItem('uniwareAccessToken', credentials.uniwareAccessToken);
+    } else {
+      // Remove any existing token if it's empty or undefined
+      localStorage.removeItem('uniwareAccessToken');
+    }
   }
 
   /**
@@ -271,6 +291,7 @@ export class AuthService {
     localStorage.removeItem('tenantCode');
     localStorage.removeItem('authSessionId'); // Renamed for clarity
     localStorage.removeItem('userId');
+    localStorage.removeItem('uniwareAccessToken');
   }
 }
 

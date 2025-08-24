@@ -16,6 +16,10 @@ export type {
   ChatSession 
 } from './api';
 
+// Uniware-related exports
+export { uniwareApiService, uniwareApi } from '../services/uniwareApi';
+export { getUniwareAccessToken, hasUniwareAccessToken, getUniwareHeaders, getUniwareApiBaseUrl } from '../utils/uniwareToken';
+
 export type { 
   AuthState, 
   AuthActions,

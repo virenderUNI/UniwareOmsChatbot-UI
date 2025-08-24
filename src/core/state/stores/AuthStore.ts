@@ -7,6 +7,7 @@ export interface AuthState {
   userId: string | null;
   tenantCode: string | null;
   authSessionId: string | null;
+  uniwareAccessToken: string | null;
   isAuthenticated: boolean;
   isInitialized: boolean;
   isLoading: boolean;
@@ -15,11 +16,11 @@ export interface AuthState {
 }
 
 export interface AuthActions {
-  login: (credentials: LoginCredentials) => Promise<void>;
+  login: (credentials: LoginCredentials & { uniwareAccessToken?: string }) => Promise<void>;
   logout: () => Promise<void>;
   verifySession: () => Promise<void>;
   refreshSession: () => Promise<void>;
-  setCredentials: (credentials: LoginCredentials) => void;
+  setCredentials: (credentials: LoginCredentials & { uniwareAccessToken?: string }) => void;
   clearCredentials: () => void;
   setError: (error: string | null) => void;
   setLoading: (loading: boolean) => void;
@@ -35,6 +36,7 @@ export class AuthStore extends Store<AuthState> {
         userId: null,
         tenantCode: null,
         authSessionId: null,
+        uniwareAccessToken: null,
         isAuthenticated: false,
         isInitialized: false,
         isLoading: false,
@@ -60,7 +62,7 @@ export class AuthStore extends Store<AuthState> {
    */
   private createActions(): AuthActions {
     return {
-      login: async (credentials: LoginCredentials) => {
+      login: async (credentials: LoginCredentials & { uniwareAccessToken?: string }) => {
         try {
           this.updateState({ isLoading: true, error: null });
 
@@ -75,6 +77,7 @@ export class AuthStore extends Store<AuthState> {
               userId: sessionData.userId,
               tenantCode: sessionData.tenantCode,
               authSessionId: sessionData.sessionId,
+              uniwareAccessToken: credentials.uniwareAccessToken || null,
               isAuthenticated: true,
               isLoading: false,
               lastActivity: Date.now(),
@@ -122,6 +125,7 @@ export class AuthStore extends Store<AuthState> {
             userId: null,
             tenantCode: null,
             authSessionId: null,
+            uniwareAccessToken: null,
             isAuthenticated: false,
             isLoading: false,
             error: null,
@@ -163,6 +167,7 @@ export class AuthStore extends Store<AuthState> {
               userId: sessionData.userId,
               tenantCode: sessionData.tenantCode,
               authSessionId: sessionData.sessionId,
+              uniwareAccessToken: storedCredentials.uniwareAccessToken || null,
               isAuthenticated: true,
               isInitialized: true,
               isLoading: false,
@@ -193,6 +198,7 @@ export class AuthStore extends Store<AuthState> {
                 userId: storedCredentials.userId,
                 tenantCode: storedCredentials.tenantCode,
                 authSessionId: storedCredentials.sessionId,
+                uniwareAccessToken: storedCredentials.uniwareAccessToken || null,
                 isAuthenticated: true,
                 isInitialized: true,
                 isLoading: false,
@@ -254,12 +260,13 @@ export class AuthStore extends Store<AuthState> {
         }
       },
 
-      setCredentials: (credentials: LoginCredentials) => {
+      setCredentials: (credentials: LoginCredentials & { uniwareAccessToken?: string }) => {
         authService.saveSessionLocally(credentials);
         this.updateState({
           userId: credentials.userId,
           tenantCode: credentials.tenantCode,
           authSessionId: credentials.sessionId,
+          uniwareAccessToken: credentials.uniwareAccessToken || null,
           isAuthenticated: true,
           lastActivity: Date.now(),
         });
@@ -271,6 +278,7 @@ export class AuthStore extends Store<AuthState> {
           userId: null,
           tenantCode: null,
           authSessionId: null,
+          uniwareAccessToken: null,
           isAuthenticated: false,
           error: null,
           lastActivity: null,
