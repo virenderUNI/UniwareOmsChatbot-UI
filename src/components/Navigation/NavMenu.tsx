@@ -243,7 +243,7 @@ const NavMenu: React.FC = () => {
     },
     {
       id: 'chat',
-      label: 'Chat',
+      label: 'Copilot',
       icon: 'chat',
       action: () => {
         navigate('/');

@@ -48,3 +48,38 @@ export const formatTimestamp = (timestamp: Date): string => {
     return `${fullDate} ${timeString}`;
   }
 };
+
+/**
+ * Parse timestamp from API response
+ * Handles different formats:
+ * - Unix timestamp (number as string): "1756033283108"
+ * - Formatted string: "Generated at 13:41"
+ * - ISO string: "2024-01-23T10:30:00Z"
+ */
+export function parseApiTimestamp(timestamp: string | null): string | null {
+  if (!timestamp) return null;
+  
+  try {
+    // Check if it's a Unix timestamp (numeric string)
+    if (/^\d+$/.test(timestamp)) {
+      return new Date(parseInt(timestamp)).toLocaleTimeString();
+    }
+    
+    // Check if it's already a formatted string like "Generated at 13:41"
+    if (timestamp.includes('Generated at') || timestamp.includes('Last updated')) {
+      return timestamp;
+    }
+    
+    // Try parsing as ISO string or other date format
+    const date = new Date(timestamp);
+    if (!isNaN(date.getTime())) {
+      return date.toLocaleTimeString();
+    }
+    
+    // If all else fails, return the original string
+    return timestamp;
+  } catch (error) {
+    console.warn('Failed to parse timestamp:', timestamp, error);
+    return timestamp;
+  }
+}

@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { uniwareApi } from '../services/uniwareApi';
-import { DashboardData, UniwareDashboardResponse } from '../types/dashboard';
+import { DashboardData, UniwareDashboardResponse, WidgetResponse, WidgetDatasetItem, TopChannelsWidgetResponse, RevenueByDaysWidgetResponse, OverviewConnectorsWidgetResponse, TimeRange } from '../types/dashboard';
 import { authStore } from '../core/state/stores/AuthStore';
 
-export const useDashboard = () => {
+export const useDashboard = (timeRange: TimeRange = 'TODAY') => {
   const [data, setData] = useState<DashboardData>({
     // Today's data
     completedToday: 0,
@@ -17,11 +17,32 @@ export const useDashboard = () => {
     thisMonthRevenueChange: 0,
     thisMonthOrdersChange: 0,
     
+    // Widget data
+    widgetData: [],
+    topChannelsData: [],
+    revenueByDaysData: null,
+    overviewConnectorsData: null,
+    
+    // API timestamps
+    dashboardDataTimestamp: null,
+    widgetDataTimestamp: null,
+    topChannelsTimestamp: null,
+    revenueByDaysTimestamp: null,
+    overviewConnectorsTimestamp: null,
+    
+    // Time range selection
+    selectedTimeRange: timeRange,
+    
     // State
     isLoading: true,
     error: null,
     lastUpdated: null,
   });
+
+  // Refetch data when time range changes
+  useEffect(() => {
+    fetchDashboardData();
+  }, [timeRange]);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -38,28 +59,98 @@ export const useDashboard = () => {
         return;
       }
       
-      const response = await uniwareApi.getDashboardData() as UniwareDashboardResponse;
+      const [response, widgetResponse, channelsResponse, revenueByDaysResponse, connectorsResponse] = await Promise.allSettled([
+        uniwareApi.getDashboardData(timeRange) as Promise<UniwareDashboardResponse>,
+        uniwareApi.getOverviewOrdersWidget() as Promise<WidgetResponse>,
+        uniwareApi.getTopChannelsWidget(timeRange) as Promise<TopChannelsWidgetResponse>,
+        uniwareApi.getRevenueByDaysWidget(timeRange) as Promise<RevenueByDaysWidgetResponse>,
+        uniwareApi.getOverviewConnectorsWidget() as Promise<OverviewConnectorsWidgetResponse>
+      ]);
+      
+      // Handle dashboard data
+      if (response.status === 'rejected') {
+        throw response.reason;
+      }
+      
+      // Handle widget data - don't fail if widget fails
+      let widgetData: WidgetDatasetItem[] = [];
+      let widgetDataTimestamp: string | null = null;
+      if (widgetResponse.status === 'fulfilled') {
+        widgetData = widgetResponse.value.dataset;
+        widgetDataTimestamp = widgetResponse.value.generatedTime;
+      } else {
+        console.warn('Widget data fetch failed:', widgetResponse.reason);
+      }
+      
+      // Handle channels data - don't fail if channels fails
+      let topChannelsData: any[] = [];
+      let topChannelsTimestamp: string | null = null;
+      if (channelsResponse.status === 'fulfilled') {
+        topChannelsData = channelsResponse.value.rows;
+        topChannelsTimestamp = channelsResponse.value.generatedTime;
+      } else {
+        console.warn('Channels data fetch failed:', channelsResponse.reason);
+      }
+      
+      // Handle revenue by days data - don't fail if it fails
+      let revenueByDaysData: RevenueByDaysWidgetResponse | null = null;
+      let revenueByDaysTimestamp: string | null = null;
+      if (revenueByDaysResponse.status === 'fulfilled') {
+        revenueByDaysData = revenueByDaysResponse.value;
+        revenueByDaysTimestamp = revenueByDaysResponse.value.generatedTime;
+      } else {
+        console.warn('Revenue by days data fetch failed:', revenueByDaysResponse.reason);
+      }
+      
+      // Handle connectors data - don't fail if it fails
+      let overviewConnectorsData: OverviewConnectorsWidgetResponse | null = null;
+      let overviewConnectorsTimestamp: string | null = null;
+      if (connectorsResponse.status === 'fulfilled') {
+        overviewConnectorsData = connectorsResponse.value;
+        overviewConnectorsTimestamp = connectorsResponse.value.generatedTime;
+      } else {
+        console.warn('Connectors data fetch failed:', connectorsResponse.reason);
+      }
+      
+      const dashboardData = response.value;
+      const dashboardDataTimestamp = dashboardData.createdAt || new Date().toISOString();
       
       // Calculate today's changes
-      const revenueChange = response.today.revenue - response.yesterday.revenue;
-      const ordersChange = response.today.noOfItems - response.yesterday.noOfItems;
+      const revenueChange = dashboardData.today.revenue - dashboardData.yesterday.revenue;
+      const ordersChange = dashboardData.today.noOfItems - dashboardData.yesterday.noOfItems;
       
       // Calculate monthly changes
-      const thisMonthRevenueChange = response.thisMonth.revenue - response.lastMonth.revenue;
-      const thisMonthOrdersChange = response.thisMonth.noOfItems - response.lastMonth.noOfItems;
+      const thisMonthRevenueChange = dashboardData.thisMonth.revenue - dashboardData.lastMonth.revenue;
+      const thisMonthOrdersChange = dashboardData.thisMonth.noOfItems - dashboardData.lastMonth.noOfItems;
       
       setData({
         // Today's data
-        completedToday: response.today.noOfItems,
-        revenue: response.today.revenue,
+        completedToday: dashboardData.today.noOfItems,
+        revenue: dashboardData.today.revenue,
         revenueChange,
         ordersChange,
         
         // Monthly data
-        thisMonthRevenue: response.thisMonth.revenue,
-        thisMonthOrders: response.thisMonth.noOfItems,
+        thisMonthRevenue: dashboardData.thisMonth.revenue,
+        thisMonthOrders: dashboardData.thisMonth.noOfItems,
         thisMonthRevenueChange,
         thisMonthOrdersChange,
+        
+        // Widget data
+        widgetData,
+        topChannelsData,
+        revenueByDaysData,
+        overviewConnectorsData,
+        
+        // API timestamps
+        dashboardDataTimestamp,
+        widgetDataTimestamp,
+        topChannelsTimestamp,
+        revenueByDaysTimestamp,
+        overviewConnectorsTimestamp,
+        
+        // Time range selection
+        selectedTimeRange: timeRange,
         
         // State
         isLoading: false,
@@ -91,7 +182,7 @@ export const useDashboard = () => {
         error: errorMessage,
       }));
     }
-  }, []);
+  }, [timeRange]);
 
   useEffect(() => {
     fetchDashboardData();

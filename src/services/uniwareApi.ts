@@ -198,4 +198,28 @@ export const uniwareApi = {
       timeRange,
       widgetCode
     }),
+  
+  // Overview Orders Widget
+  getOverviewOrdersWidget: () => 
+    uniwareApiService.post('/data/admin/widget/get', {
+      widgetCode: 'OVERVIEW_ORDERS'
+    }),
+  
+  // Top Performing Channels Widget
+  getTopChannelsWidget: (timeRange: string = 'LAST_7_DAYS') => 
+    uniwareApiService.post('/data/admin/widget/get', {
+      timeRange,
+      widgetCode: 'TOP_PERFORMING_CHANNELS'
+    }),
+  
+  // Revenue by Days Widget
+  getRevenueByDaysWidget: (timeRange: string = 'LAST_7_DAYS') => 
+    uniwareApiService.post('/data/admin/widget/get', {
+      widgetCode: 'REVENUE_BY_DAYS_NEW',
+      timeRange
+    }),
+  getOverviewConnectorsWidget: () =>
+    uniwareApiService.post('/data/admin/widget/get', {
+      widgetCode: 'OVERVIEW_CONNECTORS'
+    }),
 };
