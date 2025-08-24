@@ -1,4 +1,5 @@
 // PWA Utility Functions
+import { handleError } from '../services/errorService';
 
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -59,7 +60,13 @@ class PWAManager {
           // Wait a bit for service worker to be ready
           await new Promise(resolve => setTimeout(resolve, 500));
         } catch (error) {
-          console.error('PWA: Service Worker registration failed:', error);
+          handleError(error, {
+            type: 'server',
+            silent: true // Don't show toast for service worker registration
+          }, {
+            component: 'PWAManager',
+            action: 'service-worker-registration'
+          });
         }
       } else {
         console.log('PWA: Service Worker not supported');
@@ -80,7 +87,13 @@ class PWAManager {
         this.notifyListeners();
       }, 1000);
     } catch (error) {
-      console.error('PWA initialization failed:', error);
+      handleError(error, {
+        type: 'error',
+        silent: true // Don't show toast for PWA initialization
+      }, {
+        component: 'PWAManager',
+        action: 'initialization'
+      });
     }
   }
 
@@ -165,7 +178,13 @@ class PWAManager {
         return false;
       }
     } catch (error) {
-      console.error('PWA: Error triggering install prompt:', error);
+      handleError(error, {
+        type: 'error',
+        silent: true // Don't show toast for install prompt errors
+      }, {
+        component: 'PWAManager',
+        action: 'trigger-install'
+      });
       return false;
     } finally {
       this.deferredPrompt = null;
@@ -305,7 +324,13 @@ class PWAManager {
       const permission = await Notification.requestPermission();
       return permission === 'granted';
     } catch (error) {
-      console.error('Error requesting notification permission:', error);
+      handleError(error, {
+        type: 'error',
+        silent: true // Don't show toast for notification permission errors
+      }, {
+        component: 'PWAManager',
+        action: 'notification-permission'
+      });
       return false;
     }
   }

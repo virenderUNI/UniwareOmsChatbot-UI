@@ -1,9 +1,8 @@
-import React, { useState,useEffect } from 'react';
-import toast from 'react-hot-toast';
-// Using same logo as chat screen for consistency
+import React, { useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
-import { ENDPOINTS } from '../api/endpoints';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { handleError, validateForm } from '../services/errorService';
+import { authService } from '../core/api/services/AuthService';
 
 interface LoginResponse {
   userId?: string;
@@ -24,7 +23,7 @@ const LoginPage: React.FC = () => {
 
   useEffect(() => {
     const stored = localStorage.getItem('webViewHeader');
-    console.log("webview value check : ",stored)
+    console.log("webview value check : ", stored);
     setWebViewHeader(stored === 'true');
   }, []);
 
@@ -45,27 +44,56 @@ const LoginPage: React.FC = () => {
     return () => mediaQuery.removeListener(checkPWAMode);
   }, []);
 
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate form inputs
+    const validationErrors = validateForm(
+      { tenantCode, username, password },
+      {
+        tenantCode: ['required'],
+        username: ['required'],
+        password: ['required']
+      }
+    );
+
+    if (validationErrors.length > 0) {
+      validationErrors.forEach(error => {
+        handleError(error, { type: 'validation' }, {
+          component: 'Login',
+          action: 'form-validation'
+        });
+      });
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      const response = await fetch(ENDPOINTS.LOGIN, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenantCode, username, password }),
+      // Use the new auth service for login
+      const response = await authService.login({
+        userId: username,
+        tenantCode,
+        sessionId: '', // Will be provided by the server
+        password // Note: This should be handled securely
       });
-      const data: LoginResponse = await response.json();
 
-      if (response.ok && data.userId && data.sessionId) {
-        login(data.userId, tenantCode, data.sessionId);
+      // If login is successful, set the credentials in the auth store
+      if (response && response.userId && response.sessionId) {
+        await login(response.userId, tenantCode, response.sessionId); // This is the auth session ID
       } else {
-        throw new Error(data.detail || 'Invalid credentials');
+        throw new Error('Login response missing required fields (userId or sessionId)');
       }
+      
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to connect to server';
-      toast.error(errorMessage);
+      handleError(err, { 
+        type: 'error',
+        retryable: true,
+        onRetry: () => handleLogin(e)
+      }, {
+        component: 'Login',
+        action: 'authentication'
+      });
     } finally {
       setIsLoading(false);
     }
@@ -73,11 +101,11 @@ const LoginPage: React.FC = () => {
 
   return (
     <div className={`h-full w-full overflow-hidden relative border-0 sm:border sm:border-white/30 shadow-2xl sm:rounded-2xl ${
-      isPWA ? 'pt-safe-area-top' : 'bg-gradient-to-br from-slate-50/80 via-white/90 to-blue-50/80 backdrop-blur-sm safe-area-inset-top'
-    }`} style={isPWA ? { background: '#1f87c2' } : {}}>
+      isPWA ? 'pt-safe-area-top bg-white' : 'bg-gradient-to-br from-slate-50/80 via-white/90 to-blue-50/80 backdrop-blur-sm safe-area-inset-top'
+    }`} style={{ minHeight: '100dvh' }}>
       
       {/* Main Content Grid */}
-      <div className="relative h-full grid lg:grid-cols-2 min-h-screen lg:min-h-full overflow-y-auto bg-gradient-to-br from-slate-50/20 via-white/95 to-blue-50/10 backdrop-blur-sm">
+      <div className="relative h-full grid lg:grid-cols-2 min-h-screen lg:min-h-full overflow-y-auto bg-gradient-to-br from-slate-50/20 via-white/95 to-blue-50/10 backdrop-blur-sm" style={{ minHeight: '100dvh' }}>
         {/* Left Side - Branding & Visual */}
         <div className="hidden lg:flex flex-col justify-center items-center p-12 relative">
           <div className="text-center max-w-md">
@@ -119,9 +147,9 @@ const LoginPage: React.FC = () => {
         </div>
 
         {/* Right Side - Login Form */}
-        <div className={`flex flex-col justify-center items-center p-6 sm:p-8 lg:p-12 min-h-screen lg:min-h-full relative ${
+        <div className={`flex flex-col justify-center items-center p-4 sm:p-6 lg:p-12 min-h-screen lg:min-h-full relative ${
           isPWA ? '' : 'safe-area-inset'
-        }`}>
+        }`} style={{ minHeight: '100dvh' }}>
           {/* Mobile Header */}
           <div className="lg:hidden text-center mb-4 sm:mb-6">
             {!webViewHeader && (
@@ -140,7 +168,7 @@ const LoginPage: React.FC = () => {
           </div>
 
           {/* Login Card */}
-          <div className={`mx-auto px-4 sm:px-0 flex-shrink-0 ${
+          <div className={`mx-auto px-2 sm:px-0 flex-shrink-0 ${
             isPWA ? 'w-4/5 max-w-sm' : 'w-full max-w-md'
           }`}>
             <div className="px-0">

@@ -16,6 +16,15 @@ export default defineConfig({
       'Cache-Control': 'no-cache, no-store, must-revalidate',
       'Pragma': 'no-cache',
       'Expires': '0'
+    },
+    // Proxy AWS API Gateway requests to avoid CORS issues
+    proxy: {
+      '/api': {
+        target: 'https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com',
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
     }
   },
   preview: {

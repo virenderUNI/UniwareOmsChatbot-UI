@@ -6,6 +6,7 @@ import {
   triggerInstall,
   getPWAStatus 
 } from '../utils/pwa';
+import { handleError } from '../services/errorService';
 
 interface PWAInstallPromptProps {
   className?: string;
@@ -60,7 +61,14 @@ const PWAInstallPrompt: React.FC<PWAInstallPromptProps> = ({ className = '' }) =
         }
       }
     } catch (error) {
-      console.error('Installation failed:', error);
+      handleError(error, {
+        type: 'error',
+        retryable: true,
+        onRetry: () => handleInstall()
+      }, {
+        component: 'PWAInstallPrompt',
+        action: 'installation'
+      });
       // Show fallback instructions
       alert('Installation failed. Please try using your browser\'s "Add to Home Screen" option manually.');
     } finally {

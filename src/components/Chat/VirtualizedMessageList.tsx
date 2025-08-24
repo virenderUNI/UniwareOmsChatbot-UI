@@ -9,6 +9,7 @@ interface VirtualizedMessageListProps {
   isLoading: boolean;
   onLoadMore?: () => void;
   hasMoreMessages?: boolean;
+  onMessageRetry?: (messageId: string, messageText: string) => void;
 }
 
 interface RowProps {
@@ -24,7 +25,8 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({
   messages,
   isLoading,
   onLoadMore,
-  hasMoreMessages = false
+  hasMoreMessages = false,
+  onMessageRetry
 }) => {
   const listRef = useRef<List>(null);
   const [listHeight, setListHeight] = useState(400);
@@ -175,7 +177,10 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({
           }
         }}
               >
-          <ChatMessage message={message} />
+          <ChatMessage 
+            message={message} 
+            onRetry={onMessageRetry ? () => onMessageRetry(message.id, message.content) : undefined}
+          />
         </div>
     );
   }, [hasMoreMessages, setItemSize]);

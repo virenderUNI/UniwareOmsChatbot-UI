@@ -6,6 +6,7 @@ import {
   triggerInstall,
   getPWAStatus 
 } from '../utils/pwa';
+import { handleError } from '../services/errorService';
 
 interface InstallPopupProps {
   onClose?: () => void;
@@ -42,7 +43,14 @@ const InstallPopup: React.FC<InstallPopupProps> = ({ onClose }) => {
         onClose?.();
       }
     } catch (error) {
-      console.error('Installation failed:', error);
+      handleError(error, {
+        type: 'error',
+        retryable: true,
+        onRetry: () => handleInstall()
+      }, {
+        component: 'InstallPopup',
+        action: 'installation'
+      });
     } finally {
       setIsInstalling(false);
     }

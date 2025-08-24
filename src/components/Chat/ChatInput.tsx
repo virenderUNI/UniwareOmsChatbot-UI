@@ -84,7 +84,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
   }, []);
 
   return (
-    <div className={`transition-all duration-300 ${hasMessages ? 'pb-0' : 'pb-0'}`}>
+    <div className={`transition-all duration-300 ${hasMessages ? 'pb-0' : 'pb-0'} flex-shrink-0`}>
       {/* Suggested Text Buttons - More elegant design */}
       {!hasMessages && (
         <div className="mb-3">
@@ -119,7 +119,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
       )}
 
       {/* Modern Floating Input Form */}
-      <div className={`relative ${hasMessages ? '-mt-1 sm:mt-0' : 'mt-1'}`}>
+      <div className={`relative flex-shrink-0 ${hasMessages ? '-mt-1 sm:mt-0' : 'mt-1'}`}>
         {/* Enhanced shadow layers for depth */}
         <div className={`absolute inset-0 transition-all duration-500 ${
           hasMessages 

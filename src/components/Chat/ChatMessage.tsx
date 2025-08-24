@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Message } from '../../types/chat';
-import { User, Download } from 'lucide-react';
+import { User, Download, AlertCircle, RefreshCw } from 'lucide-react';
 import logo from '../../assets/unicommerce.svg';
 import { useTypewriter } from '../../hooks/useTypewriter';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 
 interface ChatMessageProps {
   message: Message;
@@ -10,13 +12,17 @@ interface ChatMessageProps {
   onTyping?: () => void;
   onTypingComplete?: () => void;
   isFirstMessage?: boolean;
+  onRetry?: () => void;
+  isLastFailedMessage?: boolean; // Only show retry for the last failed message
 }
 
 const ChatMessage: React.FC<ChatMessageProps> = ({ 
   message, 
   enableTypewriter = false, 
   onTyping, 
-  onTypingComplete 
+  onTypingComplete,
+  onRetry,
+  isLastFailedMessage = false
 }) => {
   const isUser = message.sender === 'user';
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -26,12 +32,14 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
   // Typewriter effect - only for enabled bot messages
   const { displayedText, isTyping } = useTypewriter({
     text: message.content,
-    speed: 15,
+    speed: message.content.length > 500 ? 8 : 15, // Faster speed for large messages
     enabled: enableTypewriter && !isUser && !isPdf,
     startDelay: 150,
-    variableSpeed: true,
+    variableSpeed: message.content.length < 500, // Disable variable speed for large messages
     wordByWord: false,
-    naturalPauses: true,
+    naturalPauses: message.content.length < 500, // Disable natural pauses for large messages
+    chunkSize: message.content.length > 1000 ? 8 : message.content.length > 500 ? 5 : 3, // Adaptive chunk size
+    maxSpeed: 5, // Maximum speed for very large messages
     onCharacterTyped: onTyping,
     onComplete: onTypingComplete,
   });
@@ -65,32 +73,50 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
     }
   }, [message.content, isPdf]);
 
-  // Enhanced text rendering with cursor support
+  // Enhanced text rendering with markdown support and cursor
   const renderFormattedMessage = (text: string, showCursor: boolean = false) => {
-    const lines = text.split('\n');
-    const blocks: JSX.Element[] = [];
+    try {
+      // Parse markdown to HTML using the simple API
+      const rawHtml = marked(text);
+      
+      // Sanitize the HTML to prevent XSS
+      const sanitizedHtml = DOMPurify.sanitize(rawHtml, {
+        ALLOWED_TAGS: [
+          'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'code', 'pre', 'blockquote',
+          'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'a', 'hr',
+          'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div'
+        ],
+        ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'id'],
+        ALLOW_DATA_ATTR: false,
+      });
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const trimmedLine = line.trim();
-      if (trimmedLine !== '') {
-        const isLastLine = i === lines.length - 1;
-        const isLastNonEmptyLine = lines.slice(i + 1).every(l => l.trim() === '');
-        const shouldShowCursor = showCursor && (isLastLine || isLastNonEmptyLine);
-        
-        blocks.push(
-          <p className="mb-2 text-sm leading-relaxed" key={`p-${blocks.length}`}>
-            {trimmedLine}
-            {shouldShowCursor && (
-              <span className="inline-block w-0.5 h-4 bg-slate-400 ml-1 animate-pulse"></span>
-            )}
-          </p>
-        );
-      }
+      // Add cursor if needed
+      const htmlWithCursor = showCursor 
+        ? sanitizedHtml + '<span class="inline-block w-0.5 h-4 bg-slate-400 ml-1 animate-pulse"></span>'
+        : sanitizedHtml;
+
+      return (
+        <div 
+          className="text-sm sm:text-base leading-relaxed prose prose-sm max-w-none"
+          dangerouslySetInnerHTML={{ __html: htmlWithCursor }}
+        />
+      );
+    } catch (error) {
+      console.error('Error rendering markdown:', error);
+      // Fallback to plain text if markdown parsing fails
+      return (
+        <div className="text-sm sm:text-base leading-relaxed">
+          {text}
+          {showCursor && (
+            <span className="inline-block w-0.5 h-4 bg-slate-400 ml-1 animate-pulse"></span>
+          )}
+        </div>
+      );
     }
-
-    return blocks;
   };
+
+  // Handle error status for user messages
+  const isFailed = message.status === 'failed';
 
   return (
     <div
@@ -160,6 +186,27 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
           </div>
         )}
       </div>
+
+      {/* Error Status and Retry Button for User Messages */}
+      {isUser && message.status === 'failed' && (
+        <div className="flex items-center gap-2 mt-2 ml-2">
+          <div className="flex items-center gap-1 text-red-500 text-xs">
+            <AlertCircle className="w-3 h-3" />
+            <span>Failed to send</span>
+          </div>
+          {onRetry && isLastFailedMessage && (
+            <button
+              onClick={onRetry}
+              className="flex items-center gap-1 text-[#00547a] hover:text-[#0066cc] text-xs font-medium transition-colors duration-200"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Retry</span>
+            </button>
+          )}
+        </div>
+      )}
+
+
 
       {/* Avatar for User Messages */}
       {isUser && (

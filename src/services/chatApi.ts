@@ -1,12 +1,14 @@
 /**
  * API service for chat functionality
+ * @deprecated Use the new modular API services from src/core/api instead
  */
 
 import { ENDPOINTS } from "../api/endpoints"
+import { handleError, retryOperation } from "./errorService"
 
 export const initiateChat = async (tenantCode:string,sessionId:string,userId:string): Promise<{ message:string ,sessionId: string, userName?: string}> => {
   try {
-  const response = await fetch(ENDPOINTS.CHAT_INITIATE, {
+    const response = await fetch(ENDPOINTS.CHAT_INITIATE, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -16,13 +18,45 @@ export const initiateChat = async (tenantCode:string,sessionId:string,userId:str
       }
     });
 
-    const data = await response.json(); 
+    if (!response.ok) {
+      throw new Error(`Failed to initiate chat: ${response.status}`);
+    }
 
+    const data = await response.json(); 
     console.log(data);
     return data;
   } catch (error) {
-    console.error('Error initiating chat:', error);
-    throw error;
+    // Don't retry authentication errors
+    if (error instanceof Error && (
+      error.message.includes('401') || 
+      error.message.includes('403')
+    )) {
+      throw error; // Let the calling component handle auth errors
+    }
+    
+    // For other errors, use retry operation
+    return retryOperation(async () => {
+      const response = await fetch(ENDPOINTS.CHAT_INITIATE, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'X-Tenant-Code': tenantCode || '',
+          'X-Chat-Session-Id': sessionId,
+          'X-User-Id': userId || ''
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to initiate chat: ${response.status}`);
+      }
+
+      const data = await response.json(); 
+      console.log(data);
+      return data;
+    }, 2, {
+      component: 'ChatAPI',
+      action: 'initiate-chat'
+    });
   }
 };
 
@@ -33,7 +67,7 @@ export const sendMessage = async (
   userId:string,
   tenantCode:string,
 ): Promise<{ response: string , type: 'text' | 'pdf' }> => {
-  try {
+  return retryOperation(async () => {
     const response = await fetch(ENDPOINTS.CHAT, {
       method: 'POST',
       credentials: 'include',
@@ -58,8 +92,8 @@ export const sendMessage = async (
     }
 
     return await response.json();
-  } catch (error) {
-    console.error('Error sending message:', error);
-    throw error;
-  }
+  }, 2, {
+    component: 'ChatAPI',
+    action: 'send-message'
+  });
 };

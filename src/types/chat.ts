@@ -5,6 +5,9 @@ export interface Message {
   timestamp: Date;
   type?: 'text' | 'pdf'; // Optional field to help you switch render logic
   filename?: string;     // Optional: "invoice.pdf"
+  status?: 'sending' | 'sent' | 'failed'; // Message delivery status
+  error?: string; // Error message if status is failed
+  hasBeenTyped?: boolean; // Flag to track if message has been typed
 }
 
 export interface ChatState {

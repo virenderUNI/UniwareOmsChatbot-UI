@@ -57,7 +57,8 @@ export const useAutoScroll = ({
     };
 
     // Scroll more frequently during typing for smooth experience
-    const interval = setInterval(smoothScrollDuringTyping, 200);
+    // But reduce frequency for better performance
+    const interval = setInterval(smoothScrollDuringTyping, 300); // Increased from 200ms to 300ms
     
     return () => clearInterval(interval);
   }, [enabled, scrollToBottom, isNearBottom]);

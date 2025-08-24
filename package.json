@@ -11,8 +11,10 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@headlessui/react": "^2.2.7",
     "@types/react-router-dom": "^5.3.3",
     "dompurify": "^3.2.6",
+    "framer-motion": "^12.23.12",
     "js-sha256": "^0.11.1",
     "lucide-react": "^0.344.0",
     "marked": "^15.0.12",

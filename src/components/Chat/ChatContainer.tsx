@@ -1,12 +1,27 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../AuthContext';
 import ChatInput from './ChatInput';
 import ChatMessage from './ChatMessage';
 import ProcessingMessage from './ProcessingMessage';
-import { initiateChat, sendMessage } from '../../services/chatApi';
+import { PullToRefresh } from '../PullToRefresh';
 import { Message } from '../../types/chat';
 import { useAutoScroll } from '../../hooks/useAutoScroll';
+import { useDeviceDetection } from '../../hooks/useDeviceDetection';
+import { handleError } from '../../services/errorService';
+import { useChat, useChatActions } from '../../core/hooks/useChat';
+import { chatStore } from '../../core/state/stores/ChatStore';
 
+// Type adapter to convert ChatMessage to Message
+const convertChatMessageToMessage = (chatMessage: any): Message => ({
+  id: chatMessage.id || `msg-${Date.now()}`,
+  content: chatMessage.parts?.[0] || chatMessage.response || '',
+  sender: chatMessage.role === 'user' ? 'user' : 'bot',
+  timestamp: new Date(chatMessage.timestamp || Date.now()),
+  type: chatMessage.type || 'text',
+  status: chatMessage.status || 'sent',
+  error: chatMessage.error,
+  hasBeenTyped: chatMessage.hasBeenTyped || false,
+});
 
 interface ChatState {
   messages: Message[];
@@ -14,14 +29,22 @@ interface ChatState {
 }
 
 const ChatContainer: React.FC = () => {
-  const { userId, tenantCode, sessionId, isAuthenticated } = useAuth();
-  const [chatState, setChatState] = useState<ChatState>({
-    messages: [],
-    isLoading: false
+  const { userId, tenantCode, isAuthenticated, displayName, handleAuthError, isAuthError } = useAuth();
+  const { messages, isLoading, isSending, error, lastFailedMessageId } = useChat();
+  const { sendMessage, loadChatHistory, loadSessions, updateMessage } = useChatActions();
+  const deviceInfo = useDeviceDetection();
+  
+  // Debug: Log current chat state and PWA mode
+  console.log('Current chat state:', { 
+    messages: messages.length, 
+    isLoading, 
+    isSending, 
+    error,
+    isPWA: deviceInfo.isPWA,
+    viewportHeight: window.innerHeight,
+    documentHeight: document.documentElement.clientHeight
   });
-  const [userName, setUserName] = useState<string>('');
-  const [typedMessageIds, setTypedMessageIds] = useState<Set<string>>(new Set());
-  const [isPWA, setIsPWA] = useState<boolean>(false);
+  
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   
@@ -46,42 +69,50 @@ const ChatContainer: React.FC = () => {
 
   // Callback when a message finishes typing
   const handleTypingComplete = useCallback((messageId: string) => {
-    setTypedMessageIds(prev => new Set([...prev, messageId]));
-  }, []);
-
-  // Detect PWA mode
-  useEffect(() => {
-    const checkPWAMode = () => {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-      const isIOSStandalone = (window.navigator as any).standalone === true;
-      setIsPWA(isStandalone || isIOSStandalone);
-    };
-    
-    checkPWAMode();
-    
-    // Listen for display mode changes
-    const mediaQuery = window.matchMedia('(display-mode: standalone)');
-    mediaQuery.addListener(checkPWAMode);
-    
-    return () => mediaQuery.removeListener(checkPWAMode);
-  }, []);
-
-
+    updateMessage(messageId, { hasBeenTyped: true });
+  }, [updateMessage]);
 
   // Initialize chat
   useEffect(() => {
-    if (isAuthenticated && userId && tenantCode && sessionId) {
+    if (isAuthenticated && userId && tenantCode) {
+      console.log('Chat initialization triggered with:', { isAuthenticated, userId, tenantCode });
       const initChat = async () => {
         try {
-          const response = await initiateChat(tenantCode, sessionId, userId);
-          setUserName(response.userName || 'Ankit');
+          console.log('Starting chat initialization...');
+          
+          // Load chat sessions first
+          console.log('Loading chat sessions...');
+          await loadSessions();
+          
+          // Note: Chat history is not implemented in backend yet
+          console.log('Skipping chat history loading (not implemented in backend)');
+          
+          // Get user name from the current session
+          const currentSession = chatStore.getCurrentSession();
+          console.log('Current chat session:', currentSession);
+          
+          console.log('Chat initialization completed successfully');
         } catch (error) {
-          console.error('Failed to initiate chat:', error);
+          // Use centralized auth error handling
+          if (isAuthError(error)) {
+            handleAuthError(error instanceof Error ? error : new Error('Chat initialization failed'), true);
+          } else {
+            // Other server errors - show retry option
+            handleError(new Error(formatChatInitError(error)), {
+              type: 'server',
+              retryable: true,
+              onRetry: () => initChat(),
+              duration: 0 // Persistent until user dismisses or retries
+            }, {
+              component: 'ChatContainer',
+              action: 'initiate-chat'
+            });
+          }
         }
       };
       initChat();
     }
-  }, [isAuthenticated, userId, tenantCode, sessionId]);
+  }, [isAuthenticated, userId, tenantCode, loadSessions, loadChatHistory, handleAuthError, isAuthError]);
 
   // Event-driven keyboard detection using Visual Viewport API
   useEffect(() => {
@@ -120,309 +151,310 @@ const ChatContainer: React.FC = () => {
     };
   }, []);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Auto-scroll to bottom when new messages arrive or when bot starts thinking
   useEffect(() => {
-    if (chatState.messages.length > 0) {
+    if (messages.length > 0) {
       // Force scroll to bottom for new messages
       scrollToBottom(true);
     }
-  }, [chatState.messages.length, scrollToBottom]);
+  }, [messages.length, scrollToBottom]);
+
+  // Auto-scroll when bot starts thinking (processing message appears)
+  useEffect(() => {
+    if (isSending) {
+      // Small delay to ensure the processing message is rendered
+      const timer = setTimeout(() => {
+        scrollToBottom(true);
+      }, 100);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [isSending, scrollToBottom]);
 
   const handleSendMessage = async (messageText: string) => {
-    if (!messageText.trim() || !isAuthenticated || !sessionId || !userId || !tenantCode) return;
-
-    const userMessage: Message = {
-      id: `user-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      content: messageText,
-      sender: 'user',
-      timestamp: new Date()
-    };
-
-    setChatState(prev => {
-      const newState = {
-        ...prev,
-        messages: [...prev.messages, userMessage],
-        isLoading: true
-      };
-      console.log('User message added, total messages:', newState.messages.length);
-      return newState;
-    });
+    if (!messageText.trim() || !isAuthenticated || !userId || !tenantCode) return;
 
     try {
-      console.log('Sending message to server...');
-      const response = await sendMessage(messageText, sessionId, userId, tenantCode);
-      console.log('Bot response received:', response);
-      
-      const botMessage: Message = {
-        id: `bot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        content: response.response,
-        sender: 'bot',
-        timestamp: new Date()
-      };
-      
-      console.log('Bot message created:', botMessage);
-
-      // This bot message should get typewriter effect (it's new and not yet typed)
-      // Note: We don't add it to typedMessageIds yet - that happens when typing completes
-
-      // Immediately add the bot message and stop loading
-      setChatState(prev => {
-        console.log('Previous messages:', prev.messages.length, prev.messages);
-        const newState = {
-          messages: [...prev.messages, botMessage],
-          isLoading: false
-        };
-        console.log('New chat state:', newState.messages.length, newState.messages);
-        return newState;
-      });
-
+      await sendMessage(messageText);
     } catch (error) {
-      console.error('Failed to send message:', error);
-      
-      // Add an error message to show the user
-      const errorMessage: Message = {
-        id: `error-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        content: 'Sorry, I encountered an error while processing your request. Please try again.',
-        sender: 'bot',
-        timestamp: new Date()
-      };
-      
-      setChatState(prev => ({
-        ...prev,
-        messages: [...prev.messages, errorMessage],
-        isLoading: false
-      }));
+      // Use centralized auth error handling
+      if (isAuthError(error)) {
+        handleAuthError(error instanceof Error ? error : new Error('Failed to send message'), true);
+      } else {
+        console.error('Failed to send message:', error);
+        handleError(new Error(formatChatErrorMessage(error)), {
+          type: 'error',
+          retryable: true,
+          onRetry: () => handleSendMessage(messageText),
+          duration: 5000
+        }, {
+          component: 'ChatContainer',
+          action: 'send-message'
+        });
+      }
     }
   };
 
+  const handleMessageRetry = async (messageId: string, messageText: string) => {
+    try {
+      // Find the failed message and retry it
+      const failedMessage = messages.find(msg => msg.id === messageId);
+      if (failedMessage && failedMessage.role === 'user') {
+        const messageText = failedMessage.parts[0];
+        await sendMessage(messageText);
+      }
+    } catch (error) {
+      // Use centralized auth error handling
+      if (isAuthError(error)) {
+        handleAuthError(error instanceof Error ? error : new Error('Failed to retry message'), true);
+      } else {
+        console.error('Failed to retry message:', error);
+      }
+    }
+  };
 
+  // Helper function to format chat error messages
+  const formatChatErrorMessage = (error: unknown): string => {
+    if (error instanceof Error) {
+      const message = error.message;
+      
+      // Handle common chat error patterns
+      if (message.includes('Failed to send message: 401')) {
+        return 'Your session has expired. Please refresh the page and try again.';
+      }
+      
+      if (message.includes('Failed to send message: 403')) {
+        return 'You don\'t have permission to send messages. Please contact support.';
+      }
+      
+      if (message.includes('Failed to send message: 404')) {
+        return 'Chat service not found. Please try again later.';
+      }
+      
+      if (message.includes('Failed to send message: 500')) {
+        return 'Our servers are experiencing issues. Please try again in a few moments.';
+      }
+      
+      if (message.includes('Failed to send message: 503')) {
+        return 'Chat service is temporarily unavailable. Please try again later.';
+      }
+      
+      if (message.includes('Failed to send message: 429')) {
+        return 'Too many messages sent. Please wait a moment before trying again.';
+      }
+      
+      // Generic server error
+      if (message.includes('Failed to send message:')) {
+        return 'Unable to process your message. Please try again.';
+      }
+      
+      // Return original message if no pattern matches
+      return message;
+    }
+    
+    return 'Something went wrong. Please try again.';
+  };
 
+  // Helper function to format chat initiation error messages
+  const formatChatInitError = (error: unknown): string => {
+    if (error instanceof Error) {
+      const message = error.message;
+      
+      if (message.includes('Failed to initiate chat: 401')) {
+        return 'Your session has expired. Please sign in again.';
+      }
+      
+      if (message.includes('Failed to initiate chat: 403')) {
+        return 'You don\'t have permission to access chat. Please contact support.';
+      }
+      
+      if (message.includes('Failed to initiate chat: 404')) {
+        return 'Chat service not found. Please try again later.';
+      }
+      
+      if (message.includes('Failed to initiate chat: 500')) {
+        return 'Chat service is experiencing issues. Please try again in a few moments.';
+      }
+      
+      if (message.includes('Failed to initiate chat: 503')) {
+        return 'Chat service is temporarily unavailable. Please try again later.';
+      }
+      
+      if (message.includes('Failed to initiate chat:')) {
+        return 'Unable to initialize chat. Please try again.';
+      }
+      
+      return message;
+    }
+    
+    return 'Unable to initialize chat. Please try again.';
+  };
 
+  // Pull to refresh handler
+  const handleRefresh = async () => {
+    try {
+      await loadSessions();
+      // Could also reload chat history when implemented
+    } catch (error) {
+      if (isAuthError(error)) {
+        handleAuthError(error instanceof Error ? error : new Error('Refresh failed'), true);
+      } else {
+        console.error('Refresh failed:', error);
+      }
+    }
+  };
 
   return (
-    <div className="h-full w-full relative rounded-none sm:rounded-2xl shadow-2xl overflow-hidden border-0 sm:border sm:border-slate-200 safe-area-inset touch-manipulation bg-white" style={{ height: '100dvh' }}>
+    <div className="h-full w-full bg-white flex flex-col">
       
-      {/* Modern Header - Always visible */}
-      <div className={`flex-shrink-0 px-4 sm:px-6 py-3 sm:py-2 landscape:py-2 landscape:px-4 relative overflow-hidden touch-manipulation bg-white border-b border-slate-200 ${
-        isPWA ? 'pt-safe-area-top' : 'safe-area-inset-top'
-      }`}>
-        
-        <div className={`relative flex items-center justify-between h-full w-full ${
-          isPWA ? 'pt-2' : ''
-        }`}>
-          {/* Mobile Layout */}
-          <div className="flex items-center space-x-3 sm:hidden">
-            <div className="sm:hidden landscape:hidden">
-              <div className="flex items-center gap-3">
-                <div className={`relative flex-shrink-0 ${isPWA ? 'flex items-center justify-center' : ''}`}>
-                  <div className="absolute inset-0 bg-white rounded-lg border border-slate-200 shadow-xl"></div>
-                  <div className="relative p-1.5 flex items-center justify-center">
-                    <img
-                      src="/uniware.svg"
-                      alt="Uniware"
-                      className="w-12 h-12 object-contain drop-shadow-xl"
-                      style={{ height: '100%', maxHeight: '100%' }}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-col">
-                  <h1 className="text-[#00547a] font-semibold text-sm tracking-wide leading-tight">
-                    Copilot
-                  </h1>
-                </div>
+      {/* Messages Area */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <PullToRefresh onRefresh={handleRefresh} isEnabled={deviceInfo.supportsPullToRefresh}>
+          <div 
+            ref={messagesContainerRef}
+            className="h-full w-full chat-scroll-container flex flex-col overflow-y-auto"
+            style={{ 
+              WebkitOverflowScrolling: 'touch'
+            }}
+          >
+          {/* Welcome Section - Always show but compact when messages exist */}
+          <div className={`${messages.length === 0 ? 'py-6 sm:py-12 landscape:py-6' : 'py-3 sm:py-4 landscape:py-2'} transition-all duration-300`}>
+            <div className="max-w-lg mx-auto text-center px-4">
+              {/* Icon - Always show but smaller when messages exist */}
+              <div className={`${messages.length === 0 ? 'w-12 h-12 sm:w-16 sm:h-16 landscape:w-14 landscape:h-14 mb-4 sm:mb-6 landscape:mb-4' : 'w-8 h-8 sm:w-10 sm:h-10 landscape:w-8 landscape:h-8 mb-2 sm:mb-3 landscape:mb-2'} mx-auto bg-gradient-to-br from-[#1f87c2] via-[#0066cc] to-[#004d9f] rounded-2xl flex items-center justify-center shadow-xl border border-slate-200 transition-all duration-300`}>
+                <svg className={`${messages.length === 0 ? 'w-6 h-6 sm:w-8 sm:h-8 landscape:w-7 landscape:h-7' : 'w-4 h-4 sm:w-5 sm:h-5 landscape:w-4 landscape:h-4'} text-white transition-all duration-300`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
               </div>
-            </div>
-          </div>
-          
-          {/* Desktop Layout */}
-          <div className="hidden sm:flex items-center justify-between w-full">
-            <div className={`flex flex-col items-center gap-2 ${isPWA ? 'justify-center' : ''}`}>
-              <div className="relative">
-                <div className="absolute inset-0 bg-white rounded-2xl border border-slate-200 shadow-xl"></div>
-                <div className="relative p-3 flex items-center justify-center">
-                  <img
-                    src="/uniware.svg"
-                    alt="Uniware"
-                    className="w-24 h-24 object-contain drop-shadow-lg"
-                    style={{ height: '100%', maxHeight: '100%' }}
-                  />
-                </div>
-              </div>
-              <h1 className="text-[#00547a] font-semibold text-sm tracking-wide leading-tight -mt-1">
-                Copilot
-              </h1>
-            </div>
-            
-            <div className="flex items-center space-x-4">
-              <div className="text-right">
-                <p className="text-slate-600 text-sm font-normal">
-                  {userName ? 'Welcome back' : 'Welcome'}
-                </p>
-                <p className="text-[#00547a] font-semibold text-base">
-                  {userName || 'Guest User'}
-                </p>
-              </div>
-            </div>
-          </div>
-          
-          {/* Mobile User greeting on the right */}
-          <div className="flex items-center sm:hidden">
-            <div className="sm:hidden landscape:hidden text-right">
-              <p className="text-xs font-normal leading-tight text-slate-600">
-                {userName ? 'Welcome back' : 'Welcome'}
-              </p>
-              <p className="font-semibold text-sm leading-tight text-[#00547a]">
-                {userName || 'Guest'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Full Scrollable Messages Area */}
-      <div 
-        ref={messagesContainerRef}
-        className="absolute inset-x-0 top-[70px] sm:top-[80px] bottom-0 chat-scroll-container pb-24 sm:pb-20"
-        style={{ 
-          WebkitOverflowScrolling: 'touch'
-        }}
-      >
-        {/* Welcome Section - Always show but compact when messages exist */}
-        <div className={`${chatState.messages.length === 0 ? 'py-6 sm:py-12 landscape:py-6' : 'py-3 sm:py-4 landscape:py-2'} transition-all duration-300`}>
-          <div className="max-w-lg mx-auto text-center px-4">
-            {/* Icon - Always show but smaller when messages exist */}
-            <div className={`${chatState.messages.length === 0 ? 'w-12 h-12 sm:w-16 sm:h-16 landscape:w-14 landscape:h-14 mb-4 sm:mb-6 landscape:mb-4' : 'w-8 h-8 sm:w-10 sm:h-10 landscape:w-8 landscape:h-8 mb-2 sm:mb-3 landscape:mb-2'} mx-auto bg-gradient-to-br from-[#1f87c2] via-[#0066cc] to-[#004d9f] rounded-2xl flex items-center justify-center shadow-xl border border-slate-200 transition-all duration-300`}>
-              <svg className={`${chatState.messages.length === 0 ? 'w-6 h-6 sm:w-8 sm:h-8 landscape:w-7 landscape:h-7' : 'w-4 h-4 sm:w-5 sm:h-5 landscape:w-4 landscape:h-4'} text-white drop-shadow transition-all duration-300`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-            </div>
+              {/* Main Title - Always show but smaller when messages exist */}
+              <h3 className={`${messages.length === 0 ? 'text-lg sm:text-xl landscape:text-lg mb-3 sm:mb-4 landscape:mb-3' : 'text-base sm:text-lg landscape:text-base mb-2 sm:mb-3 landscape:mb-2'} font-bold text-slate-800 transition-all duration-300`}>
+                Welcome to Uniware Copilot
+              </h3>
 
-            {/* Main Title - Always show but smaller when messages exist */}
-            <h3 className={`${chatState.messages.length === 0 ? 'text-lg sm:text-xl landscape:text-lg mb-3 sm:mb-4 landscape:mb-3' : 'text-base sm:text-lg landscape:text-base mb-2 sm:mb-3 landscape:mb-2'} font-bold text-slate-800 transition-all duration-300`}>
-              Welcome to Uniware Copilot
-            </h3>
-
-            {/* Greeting Message - Always show but smaller when messages exist */}
-            <p className={`text-slate-600 ${chatState.messages.length === 0 ? 'text-sm sm:text-base landscape:text-sm mb-4 sm:mb-6 landscape:mb-4' : 'text-xs sm:text-sm landscape:text-xs mb-3 sm:mb-4 landscape:mb-2'} leading-relaxed transition-all duration-300`}>
-              {userName
-                ? `Hi ${userName}! I'm here to help you with order processing tasks.`
+              {/* Greeting Message - Always show but smaller when messages exist */}
+              <p className={`text-slate-600 ${messages.length === 0 ? 'text-sm sm:text-base landscape:text-sm mb-4 sm:mb-6 landscape:mb-4' : 'text-xs sm:text-sm landscape:text-xs mb-3 sm:mb-4 landscape:mb-2'} leading-relaxed transition-all duration-300`}>
+                {displayName
+                  ? `Hi ${displayName}! I'm here to help you with order processing tasks.`
                 : 'I\'m here to help you with order processing tasks.'
               }
-            </p>
+              </p>
 
-            {/* Compact Action Sections - Only show when no messages */}
-            {chatState.messages.length === 0 && (
-              <div className="space-y-4 sm:space-y-6 landscape:space-y-4">
-                <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/60 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/90 active:bg-white/90 touch-manipulation">
-                  <h4 className="text-sm sm:text-base landscape:text-sm font-semibold text-[#00547a] mb-2 sm:mb-3 landscape:mb-2 flex items-center justify-center gap-2">
-                    <span>💡</span> Quick Actions
-                  </h4>
-                  <ul className="text-xs sm:text-sm landscape:text-xs text-slate-700 space-y-1 sm:space-y-2 landscape:space-y-1 text-left max-w-sm mx-auto">
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Generate invoice for order #12345</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Create shipping label for pending orders</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Check pending orders for Amazon channel</span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/60 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/90 active:bg-white/90 touch-manipulation">
-                  <h4 className="text-sm sm:text-base landscape:text-sm font-semibold text-[#00547a] mb-2 sm:mb-3 landscape:mb-2 flex items-center justify-center gap-2">
-                    <span>🚀</span> Order Processing Tasks
-                  </h4>
-                  <ul className="text-xs sm:text-sm landscape:text-xs text-slate-700 space-y-1 sm:space-y-2 landscape:space-y-1 text-left max-w-sm mx-auto">
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Invoice generation & management</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Shipping label creation</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Order status tracking</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-[#00547a] font-medium">•</span>
-                      <span>Channel-wise order reports</span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Message List */}
-        {chatState.messages.length > 0 && (
-          <>
-            {/* Regular Message List */}
-            <div className="pt-3">
-              {chatState.messages.map((message, index) => {
-                const isLastMessage = index === chatState.messages.length - 1;
-                const isBotMessage = message.sender === 'bot';
-                const hasBeenTyped = typedMessageIds.has(message.id);
-                
-                // Enable typewriter only for the newest bot message that hasn't been typed yet
-                const shouldEnableTypewriter = isBotMessage && isLastMessage && !hasBeenTyped;
-                
-                // Debug: log typewriter state
-                if (isBotMessage) {
-                  console.log(`Message ${message.id.slice(-4)}: isLast=${isLastMessage}, typed=${hasBeenTyped}, typewriter=${shouldEnableTypewriter}`);
-                }
-                
-                return (
-                  <div key={message.id} className="px-3 sm:px-6 landscape:px-4">
-                    <ChatMessage 
-                      message={message} 
-                      onTyping={shouldEnableTypewriter ? handleTypingScroll : undefined}
-                      enableTypewriter={shouldEnableTypewriter}
-                      onTypingComplete={() => handleTypingComplete(message.id)}
-                    />
+              {/* Compact Action Sections - Only show when no messages */}
+              {messages.length === 0 && (
+                <div className="space-y-4 sm:space-y-6 landscape:space-y-4">
+                  <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/60 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/90 active:bg-white/90 touch-manipulation">
+                    <h4 className="text-sm sm:text-base landscape:text-sm font-semibold text-[#00547a] mb-2 sm:mb-3 landscape:mb-2 flex items-center justify-center gap-2">
+                      <span>💡</span> Quick Actions
+                    </h4>
+                    <ul className="text-xs sm:text-sm landscape:text-xs text-slate-700 space-y-1 sm:space-y-2 landscape:space-y-1 text-left max-w-sm mx-auto">
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Generate invoice for order #12345</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Create shipping label for pending orders</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Check pending orders for Amazon channel</span>
+                      </li>
+                    </ul>
                   </div>
-                );
-              })}
-              {/* Add space after last message */}
-              <div className="h-4 sm:h-6"></div>
-            </div>
-            
-            {/* Processing Message with Bot Icon */}
-            <div className="px-3 sm:px-6 landscape:px-4">
-              <ProcessingMessage isProcessing={chatState.isLoading} />
-            </div>
-          </>
-        )}
 
-        {/* Processing Message when no messages yet */}
-        {chatState.messages.length === 0 && (
-          <div className="px-3 sm:px-6 landscape:px-4">
-            <ProcessingMessage isProcessing={chatState.isLoading} />
+                  <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-3 sm:p-4 landscape:p-3 border border-white/60 shadow-lg hover:shadow-xl active:shadow-2xl transition-all duration-300 hover:bg-white/90 active:bg-white/90 touch-manipulation">
+                    <h4 className="text-sm sm:text-base landscape:text-sm font-semibold text-[#00547a] mb-2 sm:mb-3 landscape:mb-2 flex items-center justify-center gap-2">
+                      <span>🚀</span> Order Processing Tasks
+                    </h4>
+                    <ul className="text-xs sm:text-sm landscape:text-xs text-slate-700 space-y-1 sm:space-y-2 landscape:space-y-1 text-left max-w-sm mx-auto">
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Invoice generation & management</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Shipping label creation</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Order status tracking</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#00547a] font-medium">•</span>
+                        <span>Channel-wise order reports</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        )}
 
-        <div ref={messagesEndRef} />
+          {/* Message List */}
+          {messages.length > 0 && (
+            <>
+              {/* Regular Message List */}
+              <div className="pt-3">
+                {messages.map((chatMessage, index) => {
+                  const message = convertChatMessageToMessage(chatMessage);
+                  const isLastMessage = index === messages.length - 1;
+                  const isBotMessage = message.sender === 'bot';
+                  const hasBeenTyped = message.hasBeenTyped || false;
+                  
+                  // Enable typewriter only for the newest bot message that hasn't been typed yet
+                  const shouldEnableTypewriter = isBotMessage && isLastMessage && !hasBeenTyped;
+                  
+                  const isLastFailedMessage = message.id === lastFailedMessageId;
+                  
+                  return (
+                    <div key={message.id} className="px-3 sm:px-6 landscape:px-4">
+                      <ChatMessage 
+                        message={message} 
+                        onTyping={shouldEnableTypewriter ? handleTypingScroll : undefined}
+                        enableTypewriter={shouldEnableTypewriter}
+                        onTypingComplete={() => handleTypingComplete(message.id)}
+                        onRetry={message.sender === 'user' && message.status === 'failed' ? 
+                          () => handleMessageRetry(message.id, message.content) : undefined}
+                        isLastFailedMessage={isLastFailedMessage}
+                      />
+                    </div>
+                  );
+                })}
+                {/* Add space after last message */}
+                <div className="h-4 sm:h-6"></div>
+              </div>
+              
+              {/* Processing Message with Bot Icon */}
+              <div className="px-3 sm:px-6 landscape:px-4">
+                <ProcessingMessage isProcessing={isSending} />
+              </div>
+            </>
+          )}
+
+          {/* Processing Message when no messages yet */}
+          {messages.length === 0 && (
+            <div className="px-3 sm:px-6 landscape:px-4">
+              <ProcessingMessage isProcessing={isLoading} />
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+          {/* Add padding at bottom for floating input area */}
+          <div className="h-24 sm:h-20"></div>
+        </div>
+        </PullToRefresh>
       </div>
 
-      {/* Enhanced Floating Input Area */}
-      <div className={`absolute bottom-0 left-0 right-0 z-50 ${isPWA ? 'pb-4' : 'safe-area-inset-bottom'}`}>
-        {/* Removed backdrop fade for floating effect */}
-        
-        {/* Input container with enhanced positioning */}
-        <div className="relative mx-4 mb-4 sm:mx-6 sm:mb-6">
+      {/* Input Area */}
+      <div className="flex-shrink-0 bg-white border-t border-slate-200 shadow-lg">
+        <div className="px-4 py-4 sm:px-6 sm:py-4">
           
           {isAuthenticated ? (
             <ChatInput
               onSendMessage={handleSendMessage}
-              disabled={chatState.isLoading || !isAuthenticated}
-              hasMessages={chatState.messages.length > 0}
+              disabled={isSending || !isAuthenticated}
+              hasMessages={messages.length > 0}
             />
           ) : (
             <div className="relative flex items-center justify-center h-12 bg-white rounded-2xl border border-slate-200 text-gray-500 text-sm shadow-xl shadow-slate-900/10">
