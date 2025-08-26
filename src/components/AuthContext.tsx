@@ -153,6 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Block children rendering until session is initialized
   if (!authState.isInitialized) {
+    console.log('AuthContext: Waiting for initialization...', authState);
     return null;
   }
 

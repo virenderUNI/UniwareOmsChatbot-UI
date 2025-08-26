@@ -134,9 +134,36 @@ export class AuthStore extends Store<AuthState> {
           localStorage.removeItem('auth_store');
           localStorage.removeItem('chat_store');
 
+          // Set isInitialized to true so the app knows it's ready to show login page
+          this.updateState({
+            isInitialized: true,
+            isAuthenticated: false,
+            isLoading: false,
+            userId: null,
+            tenantCode: null,
+            authSessionId: null,
+            uniwareAccessToken: null,
+            error: null,
+            lastActivity: null,
+          });
+
           console.log('Logout completed - all user data cleared');
+          console.log('AuthStore: State after logout:', this.getState());
         } catch (error) {
-          this.updateState({ isLoading: false });
+          // Even if logout fails, ensure we're in a proper state to show login page
+          this.updateState({
+            isInitialized: true,
+            isAuthenticated: false,
+            isLoading: false,
+            userId: null,
+            tenantCode: null,
+            authSessionId: null,
+            uniwareAccessToken: null,
+            error: null,
+            lastActivity: null,
+          });
+          
+          console.log('AuthStore: State after logout error:', this.getState());
           
           errorService.handleError(error, {
             type: 'error',

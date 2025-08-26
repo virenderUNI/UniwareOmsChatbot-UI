@@ -24,8 +24,9 @@ const AppContent: React.FC = () => {
 
   // Debug routing
   useEffect(() => {
-    console.log('Current pathname:', window.location.pathname);
-  }, []);
+    console.log('AppContent: Current pathname:', window.location.pathname);
+    console.log('AppContent: Auth state:', { isAuthenticated, isInitialized });
+  }, [isAuthenticated, isInitialized]);
 
   // Handle URL parameters for authentication
   useEffect(() => {

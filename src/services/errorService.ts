@@ -67,7 +67,7 @@ class ErrorService {
     
     // Clean up old entries from recentErrors map
     this.cleanupRecentErrors();
-
+    
     // Add debug information to identify toast source
     const debugMessage = `[DEBUG: ${fullContext.component}/${fullContext.action}] ${errorMessage}`;
     console.log('🔍 TOAST SOURCE:', debugMessage);
