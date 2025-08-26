@@ -154,14 +154,21 @@ function handleAuthError(error: HttpError) {
 }
 
 function handleNetworkError(error: HttpError, config: RequestConfig) {
-  errorService.handleError(error, {
-    type: 'network',
-    duration: 0, // Persistent until network returns
-    retryable: true,
-  }, {
-    component: 'HttpClient',
-    action: 'network-error',
-  });
+  // Don't show network error toasts from HTTP client - let calling code handle them
+  // This prevents duplicate toasts when ChatStore handles the same error
+  console.log('🔍 HTTP Client caught network error, but not showing toast to avoid duplicates');
+  
+  // Only show persistent network error if it's not a chat-related request
+  if (!config.url?.includes('/chat') && !config.url?.includes('/api/chat') && !config.url?.includes('/local-api/chat')) {
+    errorService.handleError(error, {
+      type: 'network',
+      duration: 0, // Persistent until network returns
+      retryable: true,
+    }, {
+      component: 'HttpClient',
+      action: 'network-error',
+    });
+  }
 }
 
 function handleServerError(error: HttpError, config: RequestConfig) {
@@ -176,6 +183,13 @@ function handleServerError(error: HttpError, config: RequestConfig) {
 }
 
 function handleUnexpectedError(error: any, config: RequestConfig) {
+  // Don't show unexpected error toasts for chat-related requests - let calling code handle them
+  // This prevents duplicate toasts when ChatStore handles the same error
+  if (config.url?.includes('/chat') || config.url?.includes('/api/chat') || config.url?.includes('/local-api/chat')) {
+    console.log('🔍 HTTP Client caught unexpected error for chat request, but not showing toast to avoid duplicates');
+    return;
+  }
+  
   errorService.handleError(error, {
     type: 'error',
     duration: 5000,

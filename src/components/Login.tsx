@@ -17,15 +17,10 @@ const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [webViewHeader, setWebViewHeader] = useState(false);
   const [isPWA, setIsPWA] = useState<boolean>(false);
   const { login } = useAuth();
 
-  useEffect(() => {
-    const stored = localStorage.getItem('webViewHeader');
-    console.log("webview value check : ", stored);
-    setWebViewHeader(stored === 'true');
-  }, []);
+
 
   // Detect PWA mode
   useEffect(() => {
@@ -58,11 +53,14 @@ const LoginPage: React.FC = () => {
     );
 
     if (validationErrors.length > 0) {
-      validationErrors.forEach(error => {
-        handleError(error, { type: 'validation' }, {
-          component: 'Login',
-          action: 'form-validation'
-        });
+      // Show single toast with all validation errors
+      const errorMessage = validationErrors.length === 1 
+        ? validationErrors[0] 
+        : `Please fill in the following fields: ${validationErrors.join(', ')}`;
+      
+      handleError(new Error(errorMessage), { type: 'validation' }, {
+        component: 'Login',
+        action: 'form-validation'
       });
       return;
     }
@@ -114,20 +112,32 @@ const LoginPage: React.FC = () => {
         minHeight: '100dvh',
         height: '100dvh'
       }}>
-        {/* Left Side - Branding & Visual */}
+                  {/* Left Side - Branding & Visual */}
         <div className="hidden lg:flex flex-col justify-center items-center p-12 relative">
           <div className="text-center max-w-md">
-            {!webViewHeader && (
-              <div className="mb-12 text-center">
-                <div className="mb-8 relative inline-block">
-                  <div className="absolute inset-0 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/40 shadow-2xl -inset-3"></div>
-                  <div className="relative p-3">
-                    <img src="/uniware.svg" alt="Uniware Logo" className="h-48 w-48 object-contain mx-auto drop-shadow-2xl" loading="lazy" />
+            <div className="mb-12 text-center">
+              <div className="mb-8 relative inline-block">
+                <div className="absolute inset-0 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/40 shadow-2xl -inset-3"></div>
+                <div className="relative p-3">
+                  <img 
+                    src="/uniware.svg" 
+                    alt="Uniware Logo" 
+                    className="h-48 w-48 object-contain mx-auto drop-shadow-2xl" 
+                    loading="eager"
+                    onError={(e) => {
+                      console.error('Failed to load Uniware logo:', e);
+                      // Fallback to text if image fails to load
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                  {/* Fallback text if image fails to load */}
+                  <div className="h-48 w-48 mx-auto flex items-center justify-center text-[#00547a] font-bold text-2xl bg-white/90 rounded-3xl border border-white/40 shadow-2xl" style={{ display: 'none' }}>
+                    UNIWARE
                   </div>
-                  <h1 className="text-[#00547a] font-medium text-lg tracking-wider mt-4">Copilot</h1>
                 </div>
+                <h1 className="text-[#00547a] font-medium text-lg tracking-wider mt-4">AI Assistant</h1>
               </div>
-            )}
+            </div>
             <p className="text-slate-600 text-lg leading-relaxed mb-8">
               Next-generation order management platform designed for modern businesses
             </p>
@@ -166,19 +176,31 @@ const LoginPage: React.FC = () => {
         }}>
           {/* Mobile Header */}
           <div className="lg:hidden text-center mb-4 sm:mb-6">
-            {!webViewHeader && (
-              <div className="mb-4 sm:mb-6 text-center">
-                <div className="mb-3 sm:mb-4 relative">
-                  <div className="relative inline-block">
-                    <div className="absolute inset-0 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/40 shadow-xl -inset-1"></div>
-                    <div className="relative p-1">
-                      <img src="/uniware.svg" alt="Uniware Logo" className="h-20 w-20 object-contain mx-auto drop-shadow-2xl" loading="lazy" />
+            <div className="mb-4 sm:mb-6 text-center">
+              <div className="mb-3 sm:mb-4 relative">
+                <div className="relative inline-block">
+                  <div className="absolute inset-0 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/40 shadow-xl -inset-1"></div>
+                                      <div className="relative p-1">
+                      <img 
+                        src="/uniware.svg" 
+                        alt="Uniware Logo" 
+                        className="h-20 w-20 object-contain mx-auto drop-shadow-2xl" 
+                        loading="eager"
+                        onError={(e) => {
+                          console.error('Failed to load Uniware logo:', e);
+                          // Fallback to text if image fails to load
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                      {/* Fallback text if image fails to load */}
+                      <div className="h-20 w-20 mx-auto flex items-center justify-center text-[#00547a] font-bold text-sm bg-white/90 rounded-2xl border border-white/40 shadow-xl" style={{ display: 'none' }}>
+                        UNIWARE
+                      </div>
                     </div>
-                  </div>
-                  <h1 className="text-[#00547a] font-medium text-base tracking-wider mt-2">Copilot</h1>
                 </div>
+                <h1 className="text-[#00547a] font-medium text-base tracking-wider mt-2">AI Assistant</h1>
               </div>
-            )}
+            </div>
           </div>
 
           {/* Login Card */}

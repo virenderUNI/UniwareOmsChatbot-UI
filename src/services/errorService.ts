@@ -27,6 +27,8 @@ class ErrorService {
   private isProcessing = false;
   private maxRetries = 3;
   private retryDelays = [1000, 2000, 5000]; // Progressive backoff
+  private recentErrors = new Map<string, number>(); // Track recent errors to prevent duplicates
+  private deduplicationWindow = 5000; // 5 seconds window for deduplication
 
   /**
    * Handle errors with intelligent categorization and user-friendly messages
@@ -49,9 +51,30 @@ class ErrorService {
       return;
     }
 
+    // Create a unique key for deduplication (component + action + message)
+    const errorKey = `${fullContext.component}/${fullContext.action}/${errorMessage}`;
+    const now = Date.now();
+    
+    // Check if this error was recently shown
+    const lastShown = this.recentErrors.get(errorKey);
+    if (lastShown && (now - lastShown) < this.deduplicationWindow) {
+      console.log('🔍 DUPLICATE ERROR SKIPPED:', errorKey);
+      return; // Skip duplicate error
+    }
+    
+    // Update the recent errors map
+    this.recentErrors.set(errorKey, now);
+    
+    // Clean up old entries from recentErrors map
+    this.cleanupRecentErrors();
+
+    // Add debug information to identify toast source
+    const debugMessage = `[DEBUG: ${fullContext.component}/${fullContext.action}] ${errorMessage}`;
+    console.log('🔍 TOAST SOURCE:', debugMessage);
+
     // Add to queue for processing
     this.errorQueue.push({
-      message: errorMessage,
+      message: debugMessage,
       config: { ...config, type: errorType },
       context: fullContext
     });
@@ -108,7 +131,7 @@ class ErrorService {
   /**
    * Categorize errors for appropriate handling
    */
-  private categorizeError(error: unknown, overrideType?: string): 'error' | 'network' | 'validation' | 'server' {
+  private categorizeError(error: unknown, overrideType?: 'error' | 'network' | 'validation' | 'server'): 'error' | 'network' | 'validation' | 'server' {
     if (overrideType) return overrideType;
 
     if (error instanceof Error) {
@@ -302,6 +325,18 @@ class ErrorService {
   clearQueue() {
     this.errorQueue = [];
     this.isProcessing = false;
+  }
+
+  /**
+   * Clean up old entries from recentErrors map
+   */
+  private cleanupRecentErrors() {
+    const now = Date.now();
+    for (const [key, timestamp] of this.recentErrors.entries()) {
+      if (now - timestamp > this.deduplicationWindow) {
+        this.recentErrors.delete(key);
+      }
+    }
   }
 }
 

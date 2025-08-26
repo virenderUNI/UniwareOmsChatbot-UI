@@ -8,20 +8,28 @@ import { Message } from '../../types/chat';
 import { useAutoScroll } from '../../hooks/useAutoScroll';
 import { useDeviceDetection } from '../../hooks/useDeviceDetection';
 import { handleError } from '../../services/errorService';
-import { useChat, useChatActions } from '../../core/hooks/useChat';
+import { useChatMessages, useChatLoading, useChatSending, useChatError, useLastMessageId, useChatActions } from '../../core/hooks/useChat';
 import { chatStore } from '../../core/state/stores/ChatStore';
 
 // Type adapter to convert ChatMessage to Message
-const convertChatMessageToMessage = (chatMessage: any): Message => ({
-  id: chatMessage.id || `msg-${Date.now()}`,
-  content: chatMessage.parts?.[0] || chatMessage.response || '',
-  sender: chatMessage.role === 'user' ? 'user' : 'bot',
-  timestamp: new Date(chatMessage.timestamp || Date.now()),
-  type: chatMessage.type || 'text',
-  status: chatMessage.status || 'sent',
-  error: chatMessage.error,
-  hasBeenTyped: chatMessage.hasBeenTyped || false,
-});
+const convertChatMessageToMessage = (chatMessage: any): Message => {
+  console.log('Converting ChatMessage to Message:', {
+    original: chatMessage,
+    text: chatMessage.text,
+    listOfAttachment: chatMessage.listOfAttachment
+  });
+  
+  return {
+    id: chatMessage.id || `msg-${Date.now()}`,
+    text: chatMessage.text || '',
+    listOfAttachment: chatMessage.listOfAttachment || [],
+    role: chatMessage.role,
+    timestamp: new Date(chatMessage.timestamp || Date.now()),
+    status: chatMessage.status || 'sent',
+    error: chatMessage.error,
+    hasBeenTyped: chatMessage.hasBeenTyped || false,
+  };
+};
 
 interface ChatState {
   messages: Message[];
@@ -30,8 +38,12 @@ interface ChatState {
 
 const ChatContainer: React.FC = () => {
   const { userId, tenantCode, isAuthenticated, displayName, handleAuthError, isAuthError } = useAuth();
-  const { messages, isLoading, isSending, error, lastFailedMessageId } = useChat();
-  const { sendMessage, loadChatHistory, loadSessions, updateMessage } = useChatActions();
+  const messages = useChatMessages();
+  const isLoading = useChatLoading();
+  const isSending = useChatSending();
+  const error = useChatError();
+  const lastFailedMessageId = useLastMessageId();
+  const { sendMessage, loadSessions, updateMessage } = useChatActions();
   const deviceInfo = useDeviceDetection();
   
   // Debug: Log current chat state and PWA mode
@@ -43,6 +55,45 @@ const ChatContainer: React.FC = () => {
     isPWA: deviceInfo.isPWA,
     viewportHeight: window.innerHeight,
     documentHeight: document.documentElement.clientHeight
+  });
+
+  // Debug: Log individual messages
+  console.log('Messages in ChatContainer:', messages);
+  
+  // Debug: Log authentication and disabled state
+  console.log('ChatContainer state:', {
+    isAuthenticated,
+    isSending,
+    disabled: isSending || !isAuthenticated,
+    hasMessages: messages.length > 0
+  });
+
+  // Debug: Log detailed auth state
+  console.log('Detailed auth state:', {
+    isAuthenticated,
+    userId,
+    tenantCode,
+    displayName,
+    isAuthError: !!error
+  });
+
+  // Debug: Log detailed loading state
+  console.log('Detailed loading state:', {
+    isLoading,
+    isSending,
+    isInitializing: chatStore.getState().isInitializing,
+    currentSession: chatStore.getActions().getCurrentSession()
+  });
+
+  // Check if chat is ready (session initialized and not loading)
+  const isChatReady = !isLoading && !chatStore.getState().isInitializing && chatStore.getActions().getCurrentSession() !== null;
+  
+  // Debug: Log chat readiness state
+  console.log('Chat readiness state:', {
+    isChatReady,
+    isLoading,
+    isInitializing: chatStore.getState().isInitializing,
+    hasCurrentSession: chatStore.getActions().getCurrentSession() !== null
   });
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -112,7 +163,7 @@ const ChatContainer: React.FC = () => {
       };
       initChat();
     }
-  }, [isAuthenticated, userId, tenantCode, loadSessions, loadChatHistory, handleAuthError, isAuthError]);
+  }, [isAuthenticated, userId, tenantCode, loadSessions, handleAuthError, isAuthError]);
 
   // Event-driven keyboard detection using Visual Viewport API
   useEffect(() => {
@@ -159,6 +210,31 @@ const ChatContainer: React.FC = () => {
     }
   }, [messages.length, scrollToBottom]);
 
+  // Auto-scroll when session is loaded from IndexedDB (page refresh)
+  useEffect(() => {
+    const isInitializing = chatStore.getState().isInitializing;
+    if (messages.length > 0 && !isInitializing) {
+      // Small delay to ensure DOM is rendered
+      const timer = setTimeout(() => {
+        scrollToBottom(true);
+      }, 100);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [messages.length, scrollToBottom]);
+
+  // Auto-scroll when navigating back to chat (component mount)
+  useEffect(() => {
+    if (messages.length > 0) {
+      // Small delay to ensure DOM is rendered after navigation
+      const timer = setTimeout(() => {
+        scrollToBottom(true);
+      }, 150);
+      
+      return () => clearTimeout(timer);
+    }
+  }, []); // Empty dependency array = runs only on mount
+
   // Auto-scroll when bot starts thinking (processing message appears)
   useEffect(() => {
     if (isSending) {
@@ -173,6 +249,12 @@ const ChatContainer: React.FC = () => {
 
   const handleSendMessage = async (messageText: string) => {
     if (!messageText.trim() || !isAuthenticated || !userId || !tenantCode) return;
+
+    // Additional check to ensure chat session is ready
+    if (!isChatReady) {
+      console.warn('Attempted to send message before chat session was ready');
+      return;
+    }
 
     try {
       await sendMessage(messageText);
@@ -200,7 +282,7 @@ const ChatContainer: React.FC = () => {
       // Find the failed message and retry it
       const failedMessage = messages.find(msg => msg.id === messageId);
       if (failedMessage && failedMessage.role === 'user') {
-        const messageText = failedMessage.parts[0];
+        const messageText = failedMessage.text;
         await sendMessage(messageText);
       }
     } catch (error) {
@@ -329,7 +411,7 @@ const ChatContainer: React.FC = () => {
 
               {/* Main Title - Always show but smaller when messages exist */}
               <h3 className={`${messages.length === 0 ? 'text-lg sm:text-xl landscape:text-lg mb-3 sm:mb-4 landscape:mb-3' : 'text-base sm:text-lg landscape:text-base mb-2 sm:mb-3 landscape:mb-2'} font-bold text-slate-800 transition-all duration-300`}>
-                Welcome to Uniware Copilot
+                Welcome to Uniware AI Assistant
               </h3>
 
               {/* Greeting Message - Always show but smaller when messages exist */}
@@ -399,7 +481,7 @@ const ChatContainer: React.FC = () => {
                 {messages.map((chatMessage, index) => {
                   const message = convertChatMessageToMessage(chatMessage);
                   const isLastMessage = index === messages.length - 1;
-                  const isBotMessage = message.sender === 'bot';
+                  const isBotMessage = message.role === 'assistant';
                   const hasBeenTyped = message.hasBeenTyped || false;
                   
                   // Enable typewriter only for the newest bot message that hasn't been typed yet
@@ -414,8 +496,8 @@ const ChatContainer: React.FC = () => {
                         onTyping={shouldEnableTypewriter ? handleTypingScroll : undefined}
                         enableTypewriter={shouldEnableTypewriter}
                         onTypingComplete={() => handleTypingComplete(message.id)}
-                        onRetry={message.sender === 'user' && message.status === 'failed' ? 
-                          () => handleMessageRetry(message.id, message.content) : undefined}
+                        onRetry={message.role === 'user' && message.status === 'failed' ? 
+                          () => handleMessageRetry(message.id, message.text) : undefined}
                         isLastFailedMessage={isLastFailedMessage}
                       />
                     </div>
@@ -453,7 +535,7 @@ const ChatContainer: React.FC = () => {
           {isAuthenticated ? (
             <ChatInput
               onSendMessage={handleSendMessage}
-              disabled={isSending || !isAuthenticated}
+              disabled={isSending || !isAuthenticated || !isChatReady}
               hasMessages={messages.length > 0}
             />
           ) : (

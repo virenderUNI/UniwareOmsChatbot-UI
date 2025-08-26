@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { initPWA } from './utils/pwa';
+import './utils/clearLocalStorage'; // Auto-clear localStorage in development
 
 // PWA Fullscreen Fix
 const fixPWAViewport = () => {

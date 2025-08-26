@@ -23,7 +23,9 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
   ];
 
   const handleSuggestedTextClick = (suggestedText: string) => {
-    onSendMessage(suggestedText);
+    if (!disabled) {
+      onSendMessage(suggestedText);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -107,7 +109,11 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
                   <span className="relative z-10 flex items-center gap-1.5">
-                    <span className="text-[10px] opacity-70">✨</span>
+                    {disabled ? (
+                      <span className="text-[10px] opacity-70">⏳</span>
+                    ) : (
+                      <span className="text-[10px] opacity-70">✨</span>
+                    )}
                     <span className="truncate">{suggestedText}</span>
                   </span>
                   {/* Removed gradient overlay */}
@@ -164,7 +170,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
                 onKeyDown={handleKeyDown}
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setIsFocused(false)}
-                placeholder={hasMessages ? "Continue the conversation..." : "Ask me anything about your orders, inventory, or reports..."}
+                placeholder={disabled ? "Initializing chat..." : (hasMessages ? "Continue the conversation..." : "Ask me anything about your orders, inventory, or reports...")}
                 className="w-full min-h-[40px] max-h-32 text-sm sm:text-base border-0 bg-white resize-none focus:outline-none focus:ring-0 placeholder-slate-400 text-slate-800 font-normal leading-6 touch-manipulation transition-colors duration-200 py-1"
                 style={{
                   fontSize: '16px',

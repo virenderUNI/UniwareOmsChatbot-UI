@@ -1,5 +1,5 @@
 import { useStore, useStoreWithActions } from './useStore';
-import { chatStore, ChatState, ChatActions } from '../state/stores/ChatStore';
+import { chatStore, ChatState, ChatActions, ChatSession } from '../state/stores/ChatStore';
 import { ChatMessage } from '../api/services/ChatService';
 
 /**
@@ -24,151 +24,204 @@ export function useChatWithActions(): [ChatState, ChatActions] {
 }
 
 /**
- * Hook to get chat messages
- */
-export function useChatMessages(): ChatMessage[] {
-  return useStore(chatStore).messages;
-}
-
-/**
  * Hook to get current chat session
  */
-export function useCurrentChatSession() {
-  return useStore(chatStore).currentSession;
+export function useCurrentChatSession(): ChatSession | null {
+  return chatStore.getCurrentSession();
 }
 
 /**
- * Hook to get chat sessions
+ * Hook to get chat messages for current session
  */
-export function useChatSessions() {
-  return useStore(chatStore).sessions;
+export function useChatMessages(): ChatMessage[] {
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.messages || [];
 }
 
 /**
- * Hook to get chat loading state
+ * Hook to get all chat sessions
+ */
+export function useChatSessions(): ChatSession[] {
+  return chatStore.getAllSessions();
+}
+
+/**
+ * Hook to get chat loading state for current session
  */
 export function useChatLoading(): boolean {
-  return useStore(chatStore).isLoading;
+  const currentSession = chatStore.getCurrentSession();
+  const isInitializing = useIsInitializing();
+  return isInitializing || currentSession?.isLoading || false;
 }
 
 /**
- * Hook to get chat sending state
+ * Hook to get chat sending state for current session
  */
 export function useChatSending(): boolean {
-  return useStore(chatStore).isSending;
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.isSending || false;
 }
 
 /**
- * Hook to get chat error
+ * Hook to get chat error for current session
  */
 export function useChatError(): string | null {
-  return useStore(chatStore).error;
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.error || null;
 }
 
 /**
- * Hook to get typing state
+ * Hook to get typing state for current session
  */
 export function useChatTyping(): boolean {
-  return useStore(chatStore).isTyping;
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.isTyping || false;
 }
 
 /**
- * Hook to get last message ID
+ * Hook to get last message ID for current session
  */
 export function useLastMessageId(): string | null {
-  return useStore(chatStore).lastMessageId;
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.lastMessageId || null;
 }
 
 /**
- * Hook to check if there's more history to load
+ * Hook to check if there's more history to load for current session
  */
 export function useHasMoreHistory(): boolean {
-  return useStore(chatStore).hasMoreHistory;
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.hasMoreHistory || false;
 }
 
 /**
- * Hook to get history loading state
+ * Hook to get history loading state for current session
  */
 export function useHistoryLoading(): boolean {
-  return useStore(chatStore).isHistoryLoading;
+  const currentSession = chatStore.getCurrentSession();
+  return currentSession?.isHistoryLoading || false;
 }
 
 /**
- * Hook to get user messages only
+ * Hook to get user messages only for current session
  */
 export function useUserMessages(): ChatMessage[] {
-  return useStore(chatStore).messages.filter(message => message.role === 'user');
+  const messages = useChatMessages();
+  return messages.filter(message => message.role === 'user');
 }
 
 /**
- * Hook to get assistant messages only
+ * Hook to get assistant messages only for current session
  */
 export function useAssistantMessages(): ChatMessage[] {
-  return useStore(chatStore).messages.filter(message => message.role === 'assistant');
+  const messages = useChatMessages();
+  return messages.filter(message => message.role === 'assistant');
 }
 
 /**
- * Hook to get last message
+ * Hook to get last message for current session
  */
 export function useLastMessage(): ChatMessage | null {
-  const messages = useStore(chatStore).messages;
+  const messages = useChatMessages();
   return messages.length > 0 ? messages[messages.length - 1] : null;
 }
 
 /**
- * Hook to check if there are any messages
+ * Hook to check if there are any messages in current session
  */
 export function useHasMessages(): boolean {
-  return useStore(chatStore).messages.length > 0;
+  const messages = useChatMessages();
+  return messages.length > 0;
 }
 
 /**
- * Hook to get message count
+ * Hook to get message count for current session
  */
 export function useMessageCount(): number {
-  return useStore(chatStore).messages.length;
+  const messages = useChatMessages();
+  return messages.length;
 }
 
 /**
- * Hook to get user message count
+ * Hook to get user message count for current session
  */
 export function useUserMessageCount(): number {
-  return useStore(chatStore).messages.filter(message => message.role === 'user').length;
+  const messages = useChatMessages();
+  return messages.filter(message => message.role === 'user').length;
 }
 
 /**
- * Hook to get assistant message count
+ * Hook to get assistant message count for current session
  */
 export function useAssistantMessageCount(): number {
-  return useStore(chatStore).messages.filter(message => message.role === 'assistant').length;
+  const messages = useChatMessages();
+  return messages.filter(message => message.role === 'assistant').length;
 }
 
 /**
- * Hook to get message by ID
+ * Hook to get message by ID for current session
  */
 export function useMessageById(messageId: string): ChatMessage | null {
-  return useStore(chatStore).messages.find(message => message.id === messageId) || null;
+  const messages = useChatMessages();
+  return messages.find(message => message.id === messageId) || null;
 }
 
 /**
- * Hook to get messages by role
+ * Hook to get messages by role for current session
  */
 export function useMessagesByRole(role: 'user' | 'assistant'): ChatMessage[] {
-  return useStore(chatStore).messages.filter(message => message.role === role);
+  const messages = useChatMessages();
+  return messages.filter(message => message.role === role);
 }
 
 /**
- * Hook to get recent messages (last N messages)
+ * Hook to get recent messages (last N messages) for current session
  */
 export function useRecentMessages(count: number = 10): ChatMessage[] {
-  const messages = useStore(chatStore).messages;
+  const messages = useChatMessages();
   return messages.slice(-count);
 }
 
 /**
- * Hook to get conversation context (last N messages for context)
+ * Hook to get conversation context (last N messages for context) for current session
  */
 export function useConversationContext(count: number = 5): ChatMessage[] {
-  const messages = useStore(chatStore).messages;
+  const messages = useChatMessages();
   return messages.slice(-count);
+}
+
+/**
+ * Hook to get messages for a specific session
+ */
+export function useMessagesForSession(sessionId: string): ChatMessage[] {
+  const session = chatStore.getSessionById(sessionId);
+  return session?.messages || [];
+}
+
+/**
+ * Hook to get a specific session by ID
+ */
+export function useSessionById(sessionId: string): ChatSession | null {
+  return chatStore.getSessionById(sessionId);
+}
+
+/**
+ * Hook to get current session ID
+ */
+export function useCurrentSessionId(): string | null {
+  return useStore(chatStore).currentSessionId;
+}
+
+/**
+ * Hook to get global error
+ */
+export function useGlobalError(): string | null {
+  return useStore(chatStore).globalError;
+}
+
+/**
+ * Hook to get global initialization state
+ */
+export function useIsInitializing(): boolean {
+  return chatStore.getState().isInitializing || false;
 }

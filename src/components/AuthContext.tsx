@@ -34,15 +34,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const authActions = useAuthActions();
 
   useEffect(() => {
-    // Initialize auth on mount
+    // Initialize auth on mount - always verify session on app start
     const initAuth = async () => {
-      if (!authState.isInitialized) {
-        await authActions.verifySession();
-      }
+      console.log('AuthContext: Initializing auth on mount...');
+      await authActions.verifySession();
     };
 
     initAuth();
-  }, [authActions, authState.isInitialized]);
+  }, [authActions]); // Remove isInitialized from dependency array
 
   // Listen for network status changes
   useEffect(() => {

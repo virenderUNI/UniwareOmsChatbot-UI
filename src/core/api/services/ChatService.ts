@@ -2,29 +2,29 @@ import { apiClient } from '../../http/ApiClient';
 import { ApiResponse } from '../../http/types';
 import { ENDPOINTS } from '../../../api/endpoints';
 
+export interface Attachment {
+  type: 'url' | 'base64';
+  content: string;
+  filename?: string;
+}
+
 export interface ChatMessage {
+  text: string;
+  listOfAttachment: Attachment[];
   role: 'user' | 'assistant';
-  parts: string[];
   timestamp?: string;
   id?: string;
   status?: 'sending' | 'sent' | 'failed';
   error?: string;
-  hasBeenTyped?: boolean; // Flag to track if message has been typed
+  hasBeenTyped?: boolean;
 }
 
 export interface ChatRequest {
-  messages: ChatMessage[];
-  sessionId?: string;
-  userId?: string;
-  tenantCode?: string;
+  message: ChatMessage;
 }
 
 export interface ChatResponse {
-  response: string;
-  type: 'text' | 'pdf' | 'error';
-  sessionId?: string;
-  messageId?: string;
-  timestamp?: string;
+  message: ChatMessage;
 }
 
 export interface ChatSession {
@@ -33,6 +33,13 @@ export interface ChatSession {
   tenantCode: string;
   createdAt: string;
   lastActivity: string;
+}
+
+export interface ChatInitiateResponse {
+  userId: string;
+  sessionId: string;
+  message: string;
+  userName?: string;
 }
 
 export class ChatService {
@@ -48,6 +55,34 @@ export class ChatService {
   }
 
   /**
+   * Initiate a chat session
+   */
+  async initiateChat(credentials: { userId: string; sessionId: string; tenantCode: string }): Promise<ChatInitiateResponse> {
+    try {
+      const response = await apiClient.post<any>(ENDPOINTS.CHAT_INITIATE, null, {
+        headers: {
+          'x-tenant-code': credentials.tenantCode,
+          'x-chat-session-id': credentials.sessionId,
+          'x-user-id': credentials.userId,
+        },
+      });
+
+      console.log('Chat initiation response:', response);
+
+      // Chat initiate only returns success response with no body content
+      // Use the credentials to create the ChatInitiateResponse
+      return {
+        userId: credentials.userId,
+        sessionId: credentials.sessionId, // Use header session ID as chat session ID
+        message: 'Chat session initiated successfully',
+        userName: credentials.userId // Use userId as userName for now
+      } as ChatInitiateResponse;
+    } catch (error) {
+      throw new Error(`Chat initiation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Send a message to the chat API
    */
   async sendMessage(
@@ -58,15 +93,11 @@ export class ChatService {
   ): Promise<ChatResponse> {
     try {
       const request: ChatRequest = {
-        messages: [
-          {
-            role: 'user',
-            parts: [message],
-          },
-        ],
-        sessionId,
-        userId,
-        tenantCode,
+        message: {
+          role: 'user',
+          text: message,
+          listOfAttachment: [],
+        },
       };
 
       const response = await apiClient.post<any>(ENDPOINTS.CHAT, request, {
@@ -80,20 +111,20 @@ export class ChatService {
       // Handle different response structures
       if (response && typeof response === 'object') {
         // Case 1: Direct response (what we're getting)
-        if ('response' in response && 'type' in response) {
+        if ('message' in response) {
           return response as ChatResponse;
         }
         
         // Case 2: Wrapped in data property
         if ('data' in response && response.data && typeof response.data === 'object') {
-          if ('response' in response.data && 'type' in response.data) {
+          if ('message' in response.data) {
             return response.data as ChatResponse;
           }
         }
         
         // Case 3: Nested structure (AWS API Gateway)
         if ('body' in response && response.body && typeof response.body === 'object') {
-          if ('response' in response.body && 'type' in response.body) {
+          if ('message' in response.body) {
             return response.body as ChatResponse;
           }
         }
@@ -101,27 +132,24 @@ export class ChatService {
 
       // If we can't parse the response, throw an error
       console.error('Unexpected chat response structure:', response);
-      throw new Error('Invalid response structure from chat API - missing response or type');
+      throw new Error('Invalid response structure from chat API - missing message field');
     } catch (error) {
       throw new Error(`Failed to send message: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
   /**
-   * Send multiple messages in a conversation
+   * Send a conversation message
    */
   async sendConversation(
-    messages: ChatMessage[],
+    message: ChatMessage,
     sessionId: string,
     userId: string,
     tenantCode: string
   ): Promise<ChatResponse> {
     try {
       const request: ChatRequest = {
-        messages,
-        sessionId,
-        userId,
-        tenantCode,
+        message,
       };
 
       const response = await apiClient.post<any>(ENDPOINTS.CHAT, request, {
@@ -135,20 +163,20 @@ export class ChatService {
       // Handle different response structures
       if (response && typeof response === 'object') {
         // Case 1: Direct response (what we're getting)
-        if ('response' in response && 'type' in response) {
+        if ('message' in response) {
           return response as ChatResponse;
         }
         
         // Case 2: Wrapped in data property
         if ('data' in response && response.data && typeof response.data === 'object') {
-          if ('response' in response.data && 'type' in response.data) {
+          if ('message' in response.data) {
             return response.data as ChatResponse;
           }
         }
         
         // Case 3: Nested structure (AWS API Gateway)
         if ('body' in response && response.body && typeof response.body === 'object') {
-          if ('response' in response.body && 'type' in response.body) {
+          if ('message' in response.body) {
             return response.body as ChatResponse;
           }
         }
@@ -303,15 +331,11 @@ export class ChatService {
   ): Promise<void> {
     try {
       const request: ChatRequest = {
-        messages: [
-          {
-            role: 'user',
-            parts: [message],
-          },
-        ],
-        sessionId,
-        userId,
-        tenantCode,
+        message: {
+          role: 'user',
+          text: message,
+          listOfAttachment: [],
+        },
       };
 
       const response = await fetch(`${apiClient.http['baseURL']}/chat/stream`, {

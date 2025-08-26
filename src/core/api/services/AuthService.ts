@@ -138,76 +138,7 @@ export class AuthService {
     }
   }
 
-  /**
-   * Initiate chat session
-   */
-  async initiateChat(credentials: LoginCredentials): Promise<AuthResponse> {
-    try {
-      const response = await apiClient.post<any>(ENDPOINTS.CHAT_INITIATE, null, {
-        headers: {
-          'x-tenant-code': credentials.tenantCode,
-          'x-chat-session-id': credentials.sessionId,
-          'x-user-id': credentials.userId,
-        },
-      });
 
-      console.log('Chat initiation response:', response);
-
-      // Handle different response structures
-      if (response && typeof response === 'object') {
-        // Case 1: Response has userId and sessionId directly
-        if (response.userId && response.sessionId) {
-          return response as AuthResponse;
-        }
-        
-        // Case 2: Response has session_id (snake_case) instead of sessionId
-        if (response.session_id) {
-          return {
-            userId: credentials.userId, // Use the userId from credentials
-            sessionId: response.session_id,
-            message: response.message,
-            userName: response.userName
-          } as AuthResponse;
-        }
-        
-        // Case 3: Response is wrapped in a data property
-        if (response.data && typeof response.data === 'object') {
-          if (response.data.userId && response.data.sessionId) {
-            return response.data as AuthResponse;
-          }
-          if (response.data.session_id) {
-            return {
-              userId: credentials.userId,
-              sessionId: response.data.session_id,
-              message: response.data.message,
-              userName: response.data.userName
-            } as AuthResponse;
-          }
-        }
-        
-        // Case 4: Response has a nested structure (common in AWS API Gateway)
-        if (response.body && typeof response.body === 'object') {
-          if (response.body.userId && response.body.sessionId) {
-            return response.body as AuthResponse;
-          }
-          if (response.body.session_id) {
-            return {
-              userId: credentials.userId,
-              sessionId: response.body.session_id,
-              message: response.body.message,
-              userName: response.body.userName
-            } as AuthResponse;
-          }
-        }
-      }
-
-      // If we can't find the expected structure, throw an error
-      console.error('Unexpected chat initiation response structure:', response);
-      throw new Error('Invalid response structure from chat initiation API - missing userId or sessionId');
-    } catch (error) {
-      throw new Error(`Chat initiation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
 
   /**
    * Logout user
@@ -247,51 +178,44 @@ export class AuthService {
   }
 
   /**
-   * Validate session locally
-   */
-  validateSessionLocally(): (LoginCredentials & { uniwareAccessToken?: string }) | null {
-    const tenantCode = localStorage.getItem('tenantCode');
-    const sessionId = localStorage.getItem('authSessionId'); // Renamed for clarity
-    const userId = localStorage.getItem('userId');
-    const uniwareAccessToken = localStorage.getItem('uniwareAccessToken');
-
-    if (tenantCode && sessionId && userId) {
-      return { 
-        tenantCode, 
-        sessionId, 
-        userId,
-        uniwareAccessToken: uniwareAccessToken && uniwareAccessToken.trim() !== '' ? uniwareAccessToken : undefined
-      };
-    }
-
-    return null;
-  }
-
-  /**
-   * Save session data locally
-   */
-  saveSessionLocally(credentials: LoginCredentials & { uniwareAccessToken?: string }): void {
-    localStorage.setItem('tenantCode', credentials.tenantCode);
-    localStorage.setItem('authSessionId', credentials.sessionId); // Renamed for clarity
-    localStorage.setItem('userId', credentials.userId);
-    
-    // Handle uniware access token - save if it exists and is not empty
-    if (credentials.uniwareAccessToken && credentials.uniwareAccessToken.trim() !== '') {
-      localStorage.setItem('uniwareAccessToken', credentials.uniwareAccessToken);
-    } else {
-      // Remove any existing token if it's empty or undefined
-      localStorage.removeItem('uniwareAccessToken');
-    }
-  }
-
-  /**
-   * Clear session data locally
+   * Clear all user-related data from localStorage
+   * Note: This is now used only for clearing non-store data during logout
    */
   clearSessionLocally(): void {
-    localStorage.removeItem('tenantCode');
-    localStorage.removeItem('authSessionId'); // Renamed for clarity
-    localStorage.removeItem('userId');
-    localStorage.removeItem('uniwareAccessToken');
+    // Clear app-specific items that are user-related but not stored in stores
+    localStorage.removeItem('webViewHeader');
+    
+    // Note: We don't clear 'pwa-install-dismissed' as it's device-specific, not user-specific
+    // Note: We don't clear 'backendMode' as it's app configuration, not user-specific
+    
+    console.log('User-specific localStorage data cleared');
+  }
+
+  /**
+   * Clear service worker cache for user-specific data
+   */
+  async clearServiceWorkerCache(): Promise<void> {
+    try {
+      if ('caches' in window) {
+        // Clear dynamic cache (API responses) but keep static cache (app files)
+        const cacheNames = await caches.keys();
+        const dynamicCacheNames = cacheNames.filter(name => 
+          name.includes('dynamic') || name.includes('api') || name.includes('oms-dynamic')
+        );
+        
+        await Promise.all(
+          dynamicCacheNames.map(cacheName => {
+            console.log('Clearing service worker cache:', cacheName);
+            return caches.delete(cacheName);
+          })
+        );
+        
+        console.log('Service worker cache cleared for user-specific data');
+      }
+    } catch (error) {
+      console.warn('Failed to clear service worker cache:', error);
+      // Don't throw error - cache clearing is not critical for logout
+    }
   }
 }
 

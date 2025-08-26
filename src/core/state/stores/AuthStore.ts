@@ -1,7 +1,13 @@
 import { Store } from '../Store';
 import { authService, LoginCredentials, SessionData } from '../../api/services/AuthService';
 import { errorService } from '../../../services/errorService';
+import { chatStore } from './ChatStore';
 import { getDisplayName, createFallbackDisplayName } from '../../../utils/displayNameUtils';
+
+// Extended credentials interface that includes uniwareAccessToken
+export interface ExtendedLoginCredentials extends LoginCredentials {
+  uniwareAccessToken?: string;
+}
 
 export interface AuthState {
   userId: string | null;
@@ -16,11 +22,11 @@ export interface AuthState {
 }
 
 export interface AuthActions {
-  login: (credentials: LoginCredentials & { uniwareAccessToken?: string }) => Promise<void>;
+  login: (credentials: ExtendedLoginCredentials) => Promise<void>;
   logout: () => Promise<void>;
   verifySession: () => Promise<void>;
   refreshSession: () => Promise<void>;
-  setCredentials: (credentials: LoginCredentials & { uniwareAccessToken?: string }) => void;
+  setCredentials: (credentials: ExtendedLoginCredentials) => void;
   clearCredentials: () => void;
   setError: (error: string | null) => void;
   setLoading: (loading: boolean) => void;
@@ -66,13 +72,11 @@ export class AuthStore extends Store<AuthState> {
         try {
           this.updateState({ isLoading: true, error: null });
 
-          // Save credentials locally
-          authService.saveSessionLocally(credentials);
-
           // Verify session with backend
           const sessionData = await authService.verifySession(credentials);
 
           if (sessionData.isValid) {
+            // Store credentials in AuthStore (automatically persisted)
             this.updateState({
               userId: sessionData.userId,
               tenantCode: sessionData.tenantCode,
@@ -117,20 +121,20 @@ export class AuthStore extends Store<AuthState> {
             });
           }
 
-          // Clear local storage
-          authService.clearSessionLocally();
+          // Clear service worker cache
+          await authService.clearServiceWorkerCache();
+          
+          // Clear chat store data
+          await chatStore.clearAllChatData();
 
-          // Reset state
-          this.updateState({
-            userId: null,
-            tenantCode: null,
-            authSessionId: null,
-            uniwareAccessToken: null,
-            isAuthenticated: false,
-            isLoading: false,
-            error: null,
-            lastActivity: null,
-          });
+          // Clear AuthStore (this also clears localStorage via Store persistence)
+          this.clear();
+
+          // Force clear any remaining localStorage items
+          localStorage.removeItem('auth_store');
+          localStorage.removeItem('chat_store');
+
+          console.log('Logout completed - all user data cleared');
         } catch (error) {
           this.updateState({ isLoading: false });
           
@@ -148,8 +152,8 @@ export class AuthStore extends Store<AuthState> {
         try {
           this.updateState({ isLoading: true, error: null });
 
-          // Check for stored credentials
-          const storedCredentials = authService.validateSessionLocally();
+          // Check for stored credentials in AuthStore
+          const storedCredentials = this.getCredentials();
           if (!storedCredentials) {
             this.updateState({
               isInitialized: true,
@@ -159,8 +163,13 @@ export class AuthStore extends Store<AuthState> {
             return;
           }
 
-          // Verify with backend
-          const sessionData = await authService.verifySession(storedCredentials);
+          // Verify with backend (only pass LoginCredentials, not ExtendedLoginCredentials)
+          const loginCredentials: LoginCredentials = {
+            userId: storedCredentials.userId,
+            tenantCode: storedCredentials.tenantCode,
+            sessionId: storedCredentials.sessionId,
+          };
+          const sessionData = await authService.verifySession(loginCredentials);
 
           if (sessionData.isValid) {
             this.updateState({
@@ -175,7 +184,7 @@ export class AuthStore extends Store<AuthState> {
             });
           } else {
             // Clear invalid session
-            authService.clearSessionLocally();
+            this.clear();
             this.updateState({
               isInitialized: true,
               isLoading: false,
@@ -192,7 +201,7 @@ export class AuthStore extends Store<AuthState> {
 
           if (isNetworkError) {
             // Keep existing session for network errors
-            const storedCredentials = authService.validateSessionLocally();
+            const storedCredentials = this.getCredentials();
             if (storedCredentials) {
               this.updateState({
                 userId: storedCredentials.userId,
@@ -213,7 +222,7 @@ export class AuthStore extends Store<AuthState> {
             }
           } else {
             // Clear session for other errors
-            authService.clearSessionLocally();
+            this.clear();
             this.updateState({
               isInitialized: true,
               isLoading: false,
@@ -261,7 +270,7 @@ export class AuthStore extends Store<AuthState> {
       },
 
       setCredentials: (credentials: LoginCredentials & { uniwareAccessToken?: string }) => {
-        authService.saveSessionLocally(credentials);
+        // Store credentials in AuthStore (automatically persisted)
         this.updateState({
           userId: credentials.userId,
           tenantCode: credentials.tenantCode,
@@ -273,16 +282,8 @@ export class AuthStore extends Store<AuthState> {
       },
 
       clearCredentials: () => {
-        authService.clearSessionLocally();
-        this.updateState({
-          userId: null,
-          tenantCode: null,
-          authSessionId: null,
-          uniwareAccessToken: null,
-          isAuthenticated: false,
-          error: null,
-          lastActivity: null,
-        });
+        // Clear AuthStore (this also clears localStorage via Store persistence)
+        this.clear();
       },
 
       setError: (error: string | null) => {
@@ -298,16 +299,46 @@ export class AuthStore extends Store<AuthState> {
   /**
    * Get current credentials
    */
-  getCredentials(): LoginCredentials | null {
+  getCredentials(): ExtendedLoginCredentials | null {
     const state = this.getState();
     if (state.isAuthenticated && state.userId && state.tenantCode && state.authSessionId) {
       return {
         userId: state.userId,
         tenantCode: state.tenantCode,
         sessionId: state.authSessionId,
+        uniwareAccessToken: state.uniwareAccessToken || undefined,
       };
     }
     return null;
+  }
+
+  /**
+   * Check if auth store is properly cleared
+   */
+  isCleared(): boolean {
+    const state = this.getState();
+    return !state.isAuthenticated && 
+           !state.userId && 
+           !state.tenantCode && 
+           !state.authSessionId && 
+           !state.uniwareAccessToken;
+  }
+
+  /**
+   * Check for stale state and refresh if needed
+   */
+  checkForStaleState(): void {
+    if (this.isStateStale()) {
+      console.log('Auth store has stale state, refreshing from localStorage...');
+      this.refreshFromStorage();
+    }
+  }
+
+  /**
+   * Force refresh auth state from localStorage
+   */
+  refreshAuthState(): void {
+    this.refreshFromStorage();
   }
 
   /**

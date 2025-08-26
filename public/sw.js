@@ -2,6 +2,68 @@ const CACHE_NAME = 'oms-bot-ui-v1.0.1';
 const STATIC_CACHE = 'oms-static-v1.0.1';
 const DYNAMIC_CACHE = 'oms-dynamic-v1.0.1';
 
+// Configuration for route handling
+const ROUTE_CONFIG = {
+  // File extensions that should be treated as static assets
+  staticExtensions: ['js', 'css', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico', 'woff', 'woff2', 'ttf', 'eot', 'map'],
+  // Paths that should be treated as API routes
+  apiPaths: ['/api/', '/local-api/', '/uniware-api/'],
+  // Paths that should always be treated as static (optional)
+  staticPaths: ['/manifest.json', '/favicon.svg'],
+  // Paths that should always be treated as SPA routes (optional)
+  spaPaths: ['/login', '/dashboard', '/settings']
+};
+
+// Environment-specific configuration
+const ENV_CONFIG = {
+  // Development: More aggressive caching for faster development
+  development: {
+    apiCacheStrategy: 'network-first',
+    staticCacheStrategy: 'cache-first',
+    cacheDuration: 5 * 60 * 1000, // 5 minutes
+  },
+  // Production: More conservative caching for reliability
+  production: {
+    apiCacheStrategy: 'network-first',
+    staticCacheStrategy: 'cache-first', 
+    cacheDuration: 60 * 60 * 1000, // 1 hour
+  }
+};
+
+// Detect environment (you can customize this based on your needs)
+const isDevelopment = self.location.hostname === 'localhost' || 
+                     self.location.hostname.includes('127.0.0.1') ||
+                     self.location.hostname.includes('ngrok');
+const currentEnv = isDevelopment ? 'development' : 'production';
+
+// Helper function to check if a path is a static asset
+function isStaticAsset(pathname) {
+  // Check static paths first
+  if (ROUTE_CONFIG.staticPaths.includes(pathname)) {
+    return true;
+  }
+  
+  // Check file extensions
+  const extension = pathname.split('.').pop()?.toLowerCase();
+  return ROUTE_CONFIG.staticExtensions.includes(extension);
+}
+
+// Helper function to check if a path is an API route
+function isApiRoute(pathname) {
+  return ROUTE_CONFIG.apiPaths.some(apiPath => pathname.startsWith(apiPath));
+}
+
+// Helper function to check if a path is an SPA route
+function isSpaRoute(pathname) {
+  // Check explicit SPA paths
+  if (ROUTE_CONFIG.spaPaths.includes(pathname)) {
+    return true;
+  }
+  
+  // If it's not a static asset and not an API route, it's an SPA route
+  return !isStaticAsset(pathname) && !isApiRoute(pathname);
+}
+
 // Files to cache immediately
 const STATIC_FILES = [
   '/',
@@ -12,6 +74,9 @@ const STATIC_FILES = [
   '/icons/icon-192x192.svg',
   '/icons/icon-512x512.svg'
 ];
+
+// Ensure SVG files are always served with correct content type
+const SVG_CONTENT_TYPE = 'image/svg+xml';
 
 // Install event - cache static files
 self.addEventListener('install', (event) => {
@@ -75,6 +140,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Handle different types of routes
+  if (isApiRoute(url.pathname)) {
+    event.respondWith(handleApiRequest(request));
+    return;
+  }
+  
+  if (isSpaRoute(url.pathname)) {
+    // This is an SPA route - serve index.html with network-first
+    event.respondWith(handleIndexHtmlRequest(request));
+    return;
+  }
+  
   // Handle static assets
   event.respondWith(handleStaticRequest(request));
 });
@@ -82,17 +159,17 @@ self.addEventListener('fetch', (event) => {
 // Handle API requests with network-first strategy
 async function handleApiRequest(request) {
   try {
-    // Try network first
-    const networkResponse = await fetch(request);
-    
-    // Clone the response for caching
-    const responseClone = networkResponse.clone();
-    
-    // Cache successful responses
-    if (networkResponse.ok) {
-      const cache = await caches.open(DYNAMIC_CACHE);
-      cache.put(request, responseClone);
-    }
+      // Try network first
+      const networkResponse = await fetch(request);
+      
+      // Clone the response for caching
+      const responseClone = networkResponse.clone();
+      
+      // Cache successful responses
+      if (networkResponse.ok) {
+        const cache = await caches.open(DYNAMIC_CACHE);
+        cache.put(request, responseClone);
+      }
     
     return networkResponse;
   } catch (error) {
@@ -127,6 +204,17 @@ async function handleStaticRequest(request) {
     // Try cache first
     const cachedResponse = await caches.match(request);
     if (cachedResponse) {
+      // Ensure SVG files are served with correct content type
+      if (request.url.endsWith('.svg')) {
+        const svgContent = await cachedResponse.text();
+        return new Response(svgContent, {
+          status: 200,
+          headers: {
+            'Content-Type': SVG_CONTENT_TYPE,
+            'Cache-Control': 'public, max-age=31536000'
+          }
+        });
+      }
       return cachedResponse;
     }
     
@@ -150,6 +238,40 @@ async function handleStaticRequest(request) {
     
     // Return empty response for other failed requests
     return new Response('', { status: 404 });
+  }
+}
+
+// Handle index.html with network-first strategy
+async function handleIndexHtmlRequest(request) {
+  try {
+    // Try network first
+    const networkResponse = await fetch(request);
+    
+    if (networkResponse.ok) {
+      // Cache the fresh response
+      const cache = await caches.open(STATIC_CACHE);
+      cache.put(request, networkResponse.clone());
+      console.log('Service Worker: Updated index.html in cache');
+    }
+    
+    return networkResponse;
+  } catch (error) {
+    console.log('Service Worker: Network failed for index.html, using cache', error);
+    
+    // Fallback to cache
+    const cachedResponse = await caches.match(request);
+    if (cachedResponse) {
+      return cachedResponse;
+    }
+    
+    // If no cache available, return offline response
+    return new Response(
+      '<html><body><h1>Offline</h1><p>Please check your connection and try again.</p></body></html>',
+      {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' }
+      }
+    );
   }
 }
 

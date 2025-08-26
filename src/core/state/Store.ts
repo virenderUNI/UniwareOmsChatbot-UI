@@ -33,16 +33,20 @@ export class Store<T = any> extends EventEmitter {
   private persist: boolean;
   private storageKey: string;
   private subscribers: Set<(state: T) => void> = new Set();
+  private initialState: T;
 
   constructor(config: StoreConfig) {
     super();
     this.name = config.name;
     this.persist = config.persist || false;
     this.storageKey = config.storageKey || `store_${config.name}`;
+    this.initialState = config.initialState;
     
     // Initialize state
     if (this.persist) {
       this.state = this.loadFromStorage() || config.initialState;
+      // Listen for storage changes from other tabs
+      this.setupStorageListener();
     } else {
       this.state = config.initialState;
     }
@@ -115,7 +119,8 @@ export class Store<T = any> extends EventEmitter {
    * Reset state to initial value
    */
   reset(): void {
-    this.setState(this.getInitialState());
+    // Reset to the initial state that was passed to constructor
+    this.setState(this.initialState);
   }
 
   /**
@@ -126,6 +131,34 @@ export class Store<T = any> extends EventEmitter {
       localStorage.removeItem(this.storageKey);
     }
     this.reset();
+  }
+
+  /**
+   * Refresh state from localStorage (useful for checking stale state)
+   */
+  refreshFromStorage(): void {
+    if (this.persist) {
+      const storedState = this.loadFromStorage();
+      if (storedState && JSON.stringify(storedState) !== JSON.stringify(this.state)) {
+        const prevState = this.state;
+        this.state = storedState;
+        
+        this.notifySubscribers();
+        this.emit('stateChanged', { prevState, newState: this.state });
+        
+        console.log(`Store ${this.name} refreshed from storage`);
+      }
+    }
+  }
+
+  /**
+   * Check if current state matches localStorage
+   */
+  isStateStale(): boolean {
+    if (!this.persist) return false;
+    
+    const storedState = this.loadFromStorage();
+    return storedState ? JSON.stringify(storedState) !== JSON.stringify(this.state) : false;
   }
 
   /**
@@ -171,10 +204,37 @@ export class Store<T = any> extends EventEmitter {
     }
   }
 
-  private getInitialState(): T {
-    // This would need to be implemented based on your initial state
-    return this.state;
+  private setupStorageListener(): void {
+    // Listen for storage changes from other tabs
+    window.addEventListener('storage', (event) => {
+      if (event.key === this.storageKey && event.newValue !== null) {
+        try {
+          const newState = JSON.parse(event.newValue);
+          const prevState = this.state;
+          this.state = newState;
+          
+          // Notify subscribers about the change
+          this.notifySubscribers();
+          this.emit('stateChanged', { prevState, newState });
+          
+          console.log(`Store ${this.name} updated from storage event`);
+        } catch (error) {
+          console.error(`Failed to parse storage event for ${this.name}:`, error);
+        }
+      } else if (event.key === this.storageKey && event.newValue === null) {
+        // Storage was cleared (logout in another tab)
+        const prevState = this.state;
+        this.state = this.initialState;
+        
+        this.notifySubscribers();
+        this.emit('stateChanged', { prevState, newState: this.state });
+        
+        console.log(`Store ${this.name} cleared from storage event`);
+      }
+    });
   }
+
+
 }
 
 // Store manager for multiple stores

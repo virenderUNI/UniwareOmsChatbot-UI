@@ -1,4 +1,5 @@
 import { authService } from '../api/services/AuthService';
+import { authStore } from '../state/stores/AuthStore';
 import { chatService } from '../api/services/ChatService';
 import { errorService } from '../../services/errorService';
 
@@ -26,8 +27,8 @@ export class ChatInitializationService {
    */
   async initializeChat(config: ChatInitConfig = {}): Promise<boolean> {
     try {
-      // Get current credentials
-      const credentials = authService.validateSessionLocally();
+      // Get current credentials from AuthStore
+      const credentials = authStore.getCredentials();
       if (!credentials) {
         throw new Error('No authentication credentials found');
       }
@@ -40,7 +41,7 @@ export class ChatInitializationService {
 
       // Initialize chat session
       if (config.createSession !== false) {
-        await authService.initiateChat(credentials);
+        await chatService.initiateChat(credentials);
       }
 
       // Load chat history if requested (not implemented in backend yet)
@@ -86,7 +87,7 @@ export class ChatInitializationService {
    */
   async autoInitialize(): Promise<void> {
     // This would be called when auth state changes
-    const credentials = authService.validateSessionLocally();
+      const credentials = authStore.getCredentials();
     if (credentials && !this.isInitialized) {
       await this.initializeChat({
         autoInit: true,

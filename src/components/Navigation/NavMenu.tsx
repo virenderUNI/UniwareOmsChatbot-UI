@@ -243,7 +243,7 @@ const NavMenu: React.FC = () => {
     },
     {
       id: 'chat',
-      label: 'Copilot',
+              label: 'AI Assistant',
       icon: 'chat',
       action: () => {
         navigate('/');
@@ -388,7 +388,7 @@ const NavMenu: React.FC = () => {
                                   {displayName || 'Guest User'}
                                 </p>
                                 <p className="text-xs text-white/80">
-                                  Uniware Copilot
+                                  Uniware AI Assistant
                                 </p>
                               </div>
                             </div>

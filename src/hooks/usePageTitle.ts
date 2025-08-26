@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 // Page title mapping - easily extensible for new pages
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/': {
-    title: 'Copilot',
+    title: 'AI Assistant',
     subtitle: 'Order Processing Assistant'
   },
   '/dashboard': {
@@ -38,7 +38,7 @@ export const usePageTitle = () => {
   
   // Get the page title from the mapping, or use default
   const pageInfo = pageTitles[location.pathname] || {
-    title: 'Copilot',
+    title: 'AI Assistant',
     subtitle: 'Order Processing Assistant'
   };
   
