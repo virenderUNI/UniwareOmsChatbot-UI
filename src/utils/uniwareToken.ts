@@ -49,13 +49,8 @@ export const hasChatSessionId = (): boolean => {
  * Get headers for uniware API calls
  */
 export const getUniwareHeaders = (): Record<string, string> => {
-  const token = getUniwareAccessToken();
   const tenantCode = getTenantCode();
   const sessionId = getChatSessionId();
-  
-  if (!token) {
-    throw new Error('Uniware access token not available. Please login again.');
-  }
   
   if (!tenantCode) {
     throw new Error('Tenant code not available. Please login again.');
@@ -66,7 +61,6 @@ export const getUniwareHeaders = (): Record<string, string> => {
   }
   
   return {
-    'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
     'X-Tenant-Code': tenantCode,
     'X-Chat-Session-Id': sessionId,

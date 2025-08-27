@@ -1,6 +1,7 @@
 import { getUniwareHeaders, getUniwareHeadersWith } from '../utils/uniwareToken';
 import { authStore } from '../core/state/stores/AuthStore';
 import { ENDPOINTS } from '../api/endpoints';
+import { apiClient } from '../core/api';
 
 // Get uniware API base URL - now using the chat server backend
 const getUniwareApiBaseUrl = (): string => {
@@ -37,18 +38,11 @@ export class UniwareApiService {
    */
   async get<T>(endpoint: string, additionalHeaders?: Record<string, string>): Promise<T> {
     const headers = additionalHeaders ? getUniwareHeadersWith(additionalHeaders) : getUniwareHeaders();
-    const baseUrl = getUniwareApiBaseUrl();
+    const fullUrl = `${getUniwareApiBaseUrl()}${endpoint}`;
     
-    const response = await fetch(`${baseUrl}${endpoint}`, {
-      method: 'GET',
+    return apiClient.get<T>(fullUrl, {
       headers,
     });
-
-    if (!response.ok) {
-      throw new Error(`Uniware API error: ${response.status} ${response.statusText}`);
-    }
-
-    return response.json();
   }
 
   /**
@@ -57,34 +51,21 @@ export class UniwareApiService {
   async post<T>(endpoint: string, data?: any, additionalHeaders?: Record<string, string>): Promise<T> {
     try {
       const headers = additionalHeaders ? getUniwareHeadersWith(additionalHeaders) : getUniwareHeaders();
-      const baseUrl = getUniwareApiBaseUrl();
+      const fullUrl = `${getUniwareApiBaseUrl()}${endpoint}`;
       
       console.log('Making Uniware API request:', {
-        url: `${baseUrl}${endpoint}`,
+        url: fullUrl,
         method: 'POST',
         hasData: !!data,
         hasHeaders: !!headers
       });
       
-      const response = await fetch(`${baseUrl}${endpoint}`, {
-        method: 'POST',
+      const result = await apiClient.post<T>(fullUrl, data, {
         headers,
-        body: data ? JSON.stringify(data) : undefined,
       });
 
-      console.log('Uniware API response:', {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Uniware API error response:', errorText);
-        throw new Error(`Uniware API error: ${response.status} ${response.statusText} - ${errorText}`);
-      }
-
-      return response.json();
+      console.log('Uniware API response successful');
+      return result;
     } catch (error) {
       console.error('Uniware API request failed:', error);
       
@@ -102,19 +83,11 @@ export class UniwareApiService {
    */
   async put<T>(endpoint: string, data?: any, additionalHeaders?: Record<string, string>): Promise<T> {
     const headers = additionalHeaders ? getUniwareHeadersWith(additionalHeaders) : getUniwareHeaders();
-    const baseUrl = getUniwareApiBaseUrl();
+    const fullUrl = `${getUniwareApiBaseUrl()}${endpoint}`;
     
-    const response = await fetch(`${baseUrl}${endpoint}`, {
-      method: 'PUT',
+    return apiClient.put<T>(fullUrl, data, {
       headers,
-      body: data ? JSON.stringify(data) : undefined,
     });
-
-    if (!response.ok) {
-      throw new Error(`Uniware API error: ${response.status} ${response.statusText}`);
-    }
-
-    return response.json();
   }
 
   /**
@@ -122,18 +95,11 @@ export class UniwareApiService {
    */
   async delete<T>(endpoint: string, additionalHeaders?: Record<string, string>): Promise<T> {
     const headers = additionalHeaders ? getUniwareHeadersWith(additionalHeaders) : getUniwareHeaders();
-    const baseUrl = getUniwareApiBaseUrl();
+    const fullUrl = `${getUniwareApiBaseUrl()}${endpoint}`;
     
-    const response = await fetch(`${baseUrl}${endpoint}`, {
-      method: 'DELETE',
+    return apiClient.delete<T>(fullUrl, {
       headers,
     });
-
-    if (!response.ok) {
-      throw new Error(`Uniware API error: ${response.status} ${response.statusText}`);
-    }
-
-    return response.json();
   }
 
   /**
@@ -141,18 +107,11 @@ export class UniwareApiService {
    */
   async patch<T>(endpoint: string, data?: any, additionalHeaders?: Record<string, string>): Promise<T> {
     const headers = additionalHeaders ? getUniwareHeadersWith(additionalHeaders) : getUniwareHeaders();
-    const baseUrl = getUniwareApiBaseUrl();
-    const response = await fetch(`${baseUrl}${endpoint}`, {
-      method: 'PATCH',
+    const fullUrl = `${getUniwareApiBaseUrl()}${endpoint}`;
+    
+    return apiClient.patch<T>(fullUrl, data, {
       headers,
-      body: data ? JSON.stringify(data) : undefined,
     });
-
-    if (!response.ok) {
-      throw new Error(`Uniware API error: ${response.status} ${response.statusText}`);
-    }
-
-    return response.json();
   }
 }
 
