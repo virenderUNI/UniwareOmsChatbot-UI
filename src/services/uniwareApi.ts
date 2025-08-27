@@ -1,7 +1,8 @@
 import { getUniwareHeaders, getUniwareHeadersWith } from '../utils/uniwareToken';
 import { authStore } from '../core/state/stores/AuthStore';
+import { ENDPOINTS } from '../api/endpoints';
 
-// Get uniware API base URL based on tenant code
+// Get uniware API base URL - now using the chat server backend
 const getUniwareApiBaseUrl = (): string => {
   const state = authStore.getState();
   const tenantCode = state.tenantCode;
@@ -10,12 +11,9 @@ const getUniwareApiBaseUrl = (): string => {
     throw new Error('Tenant code not available. Please login again.');
   }
   
-  // Use proxy in development mode to avoid CORS issues
-  if (import.meta.env.DEV) {
-    return '/uniware-api';
-  }
-  
-  return `https://${tenantCode}.unicommerce.com`;
+  // Use the chat server backend for all uniware API calls
+  // The backend will handle the actual uniware API communication
+  return ENDPOINTS.UNIWARE_API;
 };
 
 /**

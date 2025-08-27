@@ -1,5 +1,6 @@
 import { getUniwareHeaders } from '../utils/uniwareToken';
 import { authStore } from '../core/state/stores/AuthStore';
+import { ENDPOINTS } from '../api/endpoints';
 
 interface UniwareApiOptions {
   useProxy?: boolean;
@@ -29,11 +30,8 @@ export class UniwareApiFallbackService {
       throw new Error('Tenant code not available. Please login again.');
     }
     
-    if (useProxy && import.meta.env.DEV) {
-      return '/uniware-api';
-    }
-    
-    return `https://${tenantCode}.unicommerce.com`;
+    // Use the chat server backend for all uniware API calls
+    return ENDPOINTS.UNIWARE_API;
   }
 
   /**
@@ -87,13 +85,12 @@ export class UniwareApiFallbackService {
 
     // Try different approaches
     const approaches = [
-      { name: 'Direct API', url: this.getBaseUrl(false) },
-      { name: 'Proxy API', url: this.getBaseUrl(true) },
+      { name: 'Chat Server Backend', url: this.getBaseUrl() },
     ];
 
     // Filter approaches based on options
     const filteredApproaches = approaches.filter(approach => {
-      if (useProxy) return approach.name === 'Proxy API';
+      if (useProxy) return approach.name === 'Chat Server Backend';
       return true;
     });
 

@@ -122,19 +122,24 @@ The uniware API service provides methods for common operations:
 
 ## Configuration
 
-### Dynamic URL Generation
+### Backend Integration
 
-The uniware API URL is dynamically generated based on the tenant code from the login form:
+The uniware API calls are now routed through the chat server backend to avoid CORS issues and provide better security:
 
 ```
-https://{tenantCode}.unicommerce.com
+/api/uniware-api/{uniware_api_path}
 ```
 
 For example:
-- If tenant code is "mycompany", the API URL will be: `https://mycompany.unicommerce.com`
-- If tenant code is "demo", the API URL will be: `https://demo.unicommerce.com`
+- Dashboard data: `/api/uniware-api/data/admin/widget/get`
+- Orders: `/api/uniware-api/orders`
+- Products: `/api/uniware-api/products`
 
-The tenant code is automatically extracted from the login response and stored in the auth state.
+The backend handles the actual communication with the uniware API using the tenant-specific URL and authentication tokens. The frontend sends the uniware access token, tenant code, and chat session ID as headers:
+
+- `Authorization: Bearer {uniware_access_token}`
+- `X-Tenant-Code: {tenant_code}`
+- `X-Chat-Session-Id: {session_id}`
 
 ## Error Handling
 

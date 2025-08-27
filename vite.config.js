@@ -13,29 +13,20 @@ export default defineConfig(({ command, mode }) => {
       ...(isDev && {
         proxy: {
           // Proxy API requests to avoid CORS issues in development
+          // For production backend (AWS)
           '/api': {
             target: 'https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/api/, ''),
           },
-          // Proxy for local backend testing
+          // Proxy for local backend testing - use /local-api for other endpoints
           '/local-api': {
             target: 'http://localhost:8001',
             changeOrigin: true,
-            rewrite: (path) => path.replace(/^\/local-api/, ''),
+            rewrite: (path) => {
+              return path.replace(/^\/local-api/, '');
+            },
           },
-          // Proxy for Uniware API to avoid CORS issues
-          '/uniware-api': {
-            target: 'https://hoadstaging.unicommerce.com',
-            changeOrigin: true,
-            rewrite: (path) => path.replace(/^\/uniware-api/, ''),
-            configure: (proxy, options) => {
-              proxy.on('proxyReq', (proxyReq, req, res) => {
-                // Log proxy requests for debugging
-                console.log('Proxying to Uniware:', req.method, req.url);
-              });
-            }
-          }
         }
       })
     }

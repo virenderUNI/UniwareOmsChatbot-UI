@@ -35,7 +35,10 @@ export const ENDPOINTS = {
     : `${API_BASE_URL}/login`,
   SESSION: isDevelopment 
     ? (backendMode === 'local' ? `/local-api/session/verify` : `/api/session/verify`)
-    : `${API_BASE_URL}/session/verify`
+    : `${API_BASE_URL}/session/verify`,
+  UNIWARE_API: isDevelopment 
+    ? (backendMode === 'local' ? `/local-api/uniware-api` : `/api/uniware-api`)
+    : `${API_BASE_URL}/uniware-api`
 };
 
 // Helper function to switch backend mode

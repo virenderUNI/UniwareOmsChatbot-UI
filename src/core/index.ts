@@ -18,7 +18,7 @@ export type {
 
 // Uniware-related exports
 export { uniwareApiService, uniwareApi } from '../services/uniwareApi';
-export { getUniwareAccessToken, hasUniwareAccessToken, getUniwareHeaders, getUniwareApiBaseUrl } from '../utils/uniwareToken';
+export { getUniwareAccessToken, hasUniwareAccessToken, getUniwareHeaders, getTenantCode, hasTenantCode, getChatSessionId, hasChatSessionId } from '../utils/uniwareToken';
 
 export type { 
   AuthState, 

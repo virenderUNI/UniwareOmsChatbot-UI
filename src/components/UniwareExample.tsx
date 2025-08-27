@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useUniwareToken } from '../hooks/useUniwareToken';
 import { uniwareApi } from '../services/uniwareApi';
-import { getUniwareApiBaseUrl } from '../utils/uniwareToken';
+import { ENDPOINTS } from '../api/endpoints';
+import { getTenantCode, getChatSessionId } from '../utils/uniwareToken';
 
 /**
  * Example component demonstrating uniware access token usage
@@ -16,7 +17,7 @@ const UniwareExample: React.FC = () => {
   // Get the current API URL
   React.useEffect(() => {
     try {
-      const url = getUniwareApiBaseUrl();
+      const url = ENDPOINTS.UNIWARE_API;
       setApiUrl(url);
     } catch (err) {
       setApiUrl('Not available - please login');
@@ -34,7 +35,7 @@ const UniwareExample: React.FC = () => {
 
     try {
       const ordersData = await uniwareApi.getOrders();
-      setOrders(ordersData);
+      setOrders(ordersData as any[]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch orders');
     } finally {
@@ -73,6 +74,8 @@ const UniwareExample: React.FC = () => {
           <p><strong>Has Token:</strong> {hasToken ? 'Yes' : 'No'}</p>
           <p><strong>Can Make API Call:</strong> {canMakeApiCall() ? 'Yes' : 'No'}</p>
           <p><strong>Token Preview:</strong> {uniwareAccessToken ? `${uniwareAccessToken.substring(0, 20)}...` : 'None'}</p>
+          <p><strong>Tenant Code:</strong> {getTenantCode() || 'Not available'}</p>
+          <p><strong>Session ID:</strong> {getChatSessionId() || 'Not available'}</p>
           <p><strong>API URL:</strong> {apiUrl}</p>
         </div>
       </div>
@@ -126,10 +129,10 @@ const UniwareExample: React.FC = () => {
       <div className="bg-blue-50 p-4 rounded-lg mt-6">
         <h3 className="text-lg font-semibold mb-2">Usage Instructions</h3>
         <div className="text-sm space-y-2">
-          <p>1. Login to get the uniware access token</p>
+          <p>1. Login to get the uniware access token, tenant code, and session ID</p>
           <p>2. Use the <code>useUniwareToken</code> hook to access token functionality</p>
           <p>3. Use the <code>uniwareApi</code> service to make API calls</p>
-          <p>4. The token is automatically included in all API requests</p>
+          <p>4. Token, tenant code, and session ID are automatically included in all API requests</p>
         </div>
       </div>
     </div>
