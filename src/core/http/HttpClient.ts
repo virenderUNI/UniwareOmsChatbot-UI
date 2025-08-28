@@ -12,7 +12,7 @@ export class HttpClient {
   constructor(config: ApiConfig) {
     this.baseURL = config.baseURL;
     this.defaultHeaders = config.defaultHeaders || {};
-    this.timeout = config.timeout || 30000;
+    this.timeout = config.timeout || 180000;
   }
 
   // Interceptor registration

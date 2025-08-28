@@ -70,5 +70,5 @@ export const apiClient = new ApiClient({
   defaultHeaders: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000,
+  timeout: 180000,
 });
