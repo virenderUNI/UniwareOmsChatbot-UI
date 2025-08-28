@@ -10,6 +10,7 @@ import { useDeviceDetection } from '../../hooks/useDeviceDetection';
 import { handleError } from '../../services/errorService';
 import { useChatMessages, useChatLoading, useChatSending, useChatError, useLastMessageId, useChatActions } from '../../core/hooks/useChat';
 import { chatStore } from '../../core/state/stores/ChatStore';
+import { useFacility } from '../../hooks/useFacility';
 
 // Type adapter to convert ChatMessage to Message
 const convertChatMessageToMessage = (chatMessage: any): Message => {
@@ -38,6 +39,7 @@ interface ChatState {
 
 const ChatContainer: React.FC = () => {
   const { userId, tenantCode, isAuthenticated, displayName, handleAuthError, isAuthError } = useAuth();
+  const { currentFacility, isLoadingFacilities } = useFacility();
   const messages = useChatMessages();
   const isLoading = useChatLoading();
   const isSending = useChatSending();
@@ -64,7 +66,8 @@ const ChatContainer: React.FC = () => {
   console.log('ChatContainer state:', {
     isAuthenticated,
     isSending,
-    disabled: isSending || !isAuthenticated,
+    isLoadingFacilities,
+    hasCurrentFacility: !!currentFacility,
     hasMessages: messages.length > 0
   });
 
@@ -88,12 +91,28 @@ const ChatContainer: React.FC = () => {
   // Check if chat is ready (session initialized and not loading)
   const isChatReady = !isLoading && !chatStore.getState().isInitializing && chatStore.getActions().getCurrentSession() !== null;
   
+  // Debug: Log final disabled state
+  console.log('Chat disabled state:', {
+    isChatReady,
+    disabled: isSending || !isAuthenticated || !isChatReady || isLoadingFacilities || !currentFacility,
+    reasons: {
+      isSending,
+      notAuthenticated: !isAuthenticated,
+      notChatReady: !isChatReady,
+      isLoadingFacilities,
+      noCurrentFacility: !currentFacility
+    }
+  });
+  
   // Debug: Log chat readiness state
   console.log('Chat readiness state:', {
     isChatReady,
     isLoading,
     isInitializing: chatStore.getState().isInitializing,
-    hasCurrentSession: chatStore.getActions().getCurrentSession() !== null
+    hasCurrentSession: chatStore.getActions().getCurrentSession() !== null,
+    isLoadingFacilities,
+    hasCurrentFacility: !!currentFacility,
+    currentFacilityCode: currentFacility?.code
   });
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -125,8 +144,13 @@ const ChatContainer: React.FC = () => {
 
   // Initialize chat
   useEffect(() => {
-    if (isAuthenticated && userId && tenantCode) {
-      console.log('Chat initialization triggered with:', { isAuthenticated, userId, tenantCode });
+    if (isAuthenticated && userId && tenantCode && currentFacility) {
+      console.log('Chat initialization triggered with:', { 
+        isAuthenticated, 
+        userId, 
+        tenantCode, 
+        currentFacility: currentFacility.code 
+      });
       const initChat = async () => {
         try {
           console.log('Starting chat initialization...');
@@ -149,7 +173,7 @@ const ChatContainer: React.FC = () => {
             handleAuthError(error instanceof Error ? error : new Error('Chat initialization failed'), true);
           } else {
             // Other server errors - show retry option
-            handleError(new Error(formatChatInitError(error)), {
+            handleError(new Error('Failed to initialize chat. Please try again.'), {
               type: 'server',
               retryable: true,
               onRetry: () => initChat(),
@@ -163,7 +187,7 @@ const ChatContainer: React.FC = () => {
       };
       initChat();
     }
-  }, [isAuthenticated, userId, tenantCode, loadSessions, handleAuthError, isAuthError]);
+  }, [isAuthenticated, userId, tenantCode, currentFacility, loadSessions, handleAuthError, isAuthError]);
 
   // Event-driven keyboard detection using Visual Viewport API
   useEffect(() => {
@@ -535,7 +559,14 @@ const ChatContainer: React.FC = () => {
           {isAuthenticated ? (
             <ChatInput
               onSendMessage={handleSendMessage}
-              disabled={isSending || !isAuthenticated || !isChatReady}
+              disabled={isSending || !isAuthenticated || !isChatReady || isLoadingFacilities || !currentFacility}
+              disabledReason={
+                !isAuthenticated ? 'auth' :
+                isLoadingFacilities || !currentFacility ? 'facility' :
+                !isChatReady ? 'chat' :
+                isSending ? 'sending' :
+                undefined
+              }
               hasMessages={messages.length > 0}
             />
           ) : (

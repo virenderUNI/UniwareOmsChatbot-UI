@@ -2,7 +2,9 @@ import { Store } from '../Store';
 import { authService, LoginCredentials, SessionData } from '../../api/services/AuthService';
 import { errorService } from '../../../services/errorService';
 import { chatStore } from './ChatStore';
+import { chatStoreIndexedDB } from './ChatStoreIndexedDB';
 import { getDisplayName, createFallbackDisplayName } from '../../../utils/displayNameUtils';
+import { Facility } from '../../../types/dashboard';
 
 // Extended credentials interface that includes uniwareAccessToken
 export interface ExtendedLoginCredentials extends LoginCredentials {
@@ -19,6 +21,11 @@ export interface AuthState {
   isLoading: boolean;
   error: string | null;
   lastActivity: number | null;
+  // Facility-related state
+  currentFacility: Facility | null;
+  facilities: Facility[];
+  isLoadingFacilities: boolean;
+  facilitiesError: string | null;
 }
 
 export interface AuthActions {
@@ -30,6 +37,10 @@ export interface AuthActions {
   clearCredentials: () => void;
   setError: (error: string | null) => void;
   setLoading: (loading: boolean) => void;
+  // Facility-related actions
+  loadFacilities: () => Promise<void>;
+  switchFacility: (facilityCode: string) => Promise<void>;
+  setCurrentFacility: (facility: Facility) => void;
 }
 
 export class AuthStore extends Store<AuthState> {
@@ -48,6 +59,11 @@ export class AuthStore extends Store<AuthState> {
         isLoading: false,
         error: null,
         lastActivity: null,
+        // Facility-related state
+        currentFacility: null,
+        facilities: [],
+        isLoadingFacilities: false,
+        facilitiesError: null,
       },
       persist: true,
       storageKey: 'auth_store',
@@ -319,6 +335,91 @@ export class AuthStore extends Store<AuthState> {
 
       setLoading: (loading: boolean) => {
         this.updateState({ isLoading: loading });
+      },
+
+      // Facility-related actions
+      loadFacilities: async () => {
+        try {
+          this.updateState({ isLoadingFacilities: true, facilitiesError: null });
+          
+          const { uniwareApi } = await import('../../../services/uniwareApi');
+          const response = await uniwareApi.getFacilities();
+          
+          if (response.successful) {
+            const currentFacility = response.facilityDTOList.find(
+              facility => facility.code === response.currentFacilityCode
+            ) || null;
+            
+            this.updateState({
+              facilities: response.facilityDTOList,
+              currentFacility,
+              isLoadingFacilities: false,
+            });
+          } else {
+            throw new Error(response.message || 'Failed to load facilities');
+          }
+        } catch (error) {
+          this.updateState({
+            isLoadingFacilities: false,
+            facilitiesError: error instanceof Error ? error.message : 'Failed to load facilities',
+          });
+          
+          errorService.handleError(error, {
+            type: 'error',
+            duration: 5000,
+          }, {
+            component: 'AuthStore',
+            action: 'loadFacilities',
+          });
+          
+          throw error;
+        }
+      },
+
+      switchFacility: async (facilityCode: string) => {
+        try {
+          this.updateState({ isLoadingFacilities: true, facilitiesError: null });
+          
+          const { uniwareApi } = await import('../../../services/uniwareApi');
+          const response = await uniwareApi.switchFacility(facilityCode);
+          
+          if (response.successful) {
+            // Clear all chat sessions and data when switching facilities
+            console.log('Clearing chat sessions due to facility switch...');
+            await chatStoreIndexedDB.clearAllChatData();
+            
+            // Also clear the legacy chat store if it exists
+            if (chatStore && typeof chatStore.clearAllChatData === 'function') {
+              await chatStore.clearAllChatData();
+            }
+            
+            // Reload facilities to get updated current facility
+            await this.actions.loadFacilities();
+            
+            console.log('Chat sessions cleared and facilities reloaded successfully');
+          } else {
+            throw new Error(response.message || 'Failed to switch facility');
+          }
+        } catch (error) {
+          this.updateState({
+            isLoadingFacilities: false,
+            facilitiesError: error instanceof Error ? error.message : 'Failed to switch facility',
+          });
+          
+          errorService.handleError(error, {
+            type: 'error',
+            duration: 5000,
+          }, {
+            component: 'AuthStore',
+            action: 'switchFacility',
+          });
+          
+          throw error;
+        }
+      },
+
+      setCurrentFacility: (facility: Facility) => {
+        this.updateState({ currentFacility: facility });
       },
     };
   }

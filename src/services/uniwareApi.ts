@@ -2,6 +2,7 @@ import { getUniwareHeaders, getUniwareHeadersWith } from '../utils/uniwareToken'
 import { authStore } from '../core/state/stores/AuthStore';
 import { ENDPOINTS } from '../api/endpoints';
 import { apiClient } from '../core/api';
+import { FacilitiesResponse, SwitchFacilityResponse } from '../types/dashboard';
 
 // Get uniware API base URL - now using the chat server backend
 const getUniwareApiBaseUrl = (): string => {
@@ -178,5 +179,12 @@ export const uniwareApi = {
   getOverviewConnectorsWidget: () =>
     uniwareApiService.post('/data/admin/widget/get', {
       widgetCode: 'OVERVIEW_CONNECTORS'
+    }),
+
+  // Facilities
+  getFacilities: () => uniwareApiService.get<FacilitiesResponse>('/data/user/facilities'),
+  switchFacility: (facilityCode: string) => 
+    uniwareApiService.post<SwitchFacilityResponse>('/data/user/switchfacility', {
+      facilityCode
     }),
 };

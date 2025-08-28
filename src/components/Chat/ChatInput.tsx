@@ -5,9 +5,10 @@ interface ChatInputProps {
   onSendMessage: (message: string) => void;
   disabled: boolean;
   hasMessages?: boolean; // Add prop to track if messages exist
+  disabledReason?: 'facility' | 'auth' | 'chat' | 'sending'; // Reason for being disabled
 }
 
-const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessages = false }) => {
+const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessages = false, disabledReason }) => {
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
@@ -170,7 +171,19 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
                 onKeyDown={handleKeyDown}
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setIsFocused(false)}
-                placeholder={disabled ? "Initializing chat..." : (hasMessages ? "Continue the conversation..." : "Ask me anything about your orders, inventory, or reports...")}
+                placeholder={
+                  disabled 
+                    ? (disabledReason === 'facility' 
+                        ? "Loading facility..." 
+                        : disabledReason === 'auth' 
+                        ? "Please log in..." 
+                        : disabledReason === 'chat' 
+                        ? "Initializing chat..." 
+                        : disabledReason === 'sending' 
+                        ? "Sending message..." 
+                        : "Please wait...")
+                    : (hasMessages ? "Continue the conversation..." : "Ask me anything about your orders, inventory, or reports...")
+                }
                 className="w-full min-h-[40px] max-h-32 text-sm sm:text-base border-0 bg-white resize-none focus:outline-none focus:ring-0 placeholder-slate-400 text-slate-800 font-normal leading-6 touch-manipulation transition-colors duration-200 py-1"
                 style={{
                   fontSize: '16px',

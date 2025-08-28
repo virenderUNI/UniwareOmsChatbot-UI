@@ -3,7 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { useDeviceDetection } from '../../hooks/useDeviceDetection';
 import { usePageTitle } from '../../hooks/usePageTitle';
-import { NavMenu } from '../Navigation';
+import { NavMenu, FacilitySelector } from '../Navigation';
 import PWAInstallPrompt from '../PWAInstallPrompt';
 import OfflineIndicator from '../OfflineIndicator';
 
@@ -45,9 +45,9 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </div>
               </div>
               
-              {/* Right Section - Reserved for future use */}
+              {/* Right Section - Facility Selector */}
               <div className="flex items-center gap-2 sm:gap-4">
-                {/* Space reserved for potential future elements */}
+                <FacilitySelector />
               </div>
             </div>
           </header>

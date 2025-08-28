@@ -151,3 +151,32 @@ export interface OverviewConnectorsWidgetResponse {
   dataset: ConnectorDataset[];
   createdAt: string;
 }
+
+// Facility types
+export interface Facility {
+  code: string;
+  name: string;
+  displayName: string;
+  type: 'WAREHOUSE' | 'STORE' | 'THIRD_PARTY_WAREHOUSE';
+}
+
+export interface FacilitiesResponse {
+  successful: boolean;
+  message: string | null;
+  errors: string[] | null;
+  warnings: string[] | null;
+  facilityDTOList: Facility[];
+  currentFacilityCode: string;
+  accessibleAllFacilities: boolean;
+}
+
+export interface SwitchFacilityRequest {
+  facilityCode: string;
+}
+
+export interface SwitchFacilityResponse {
+  successful: boolean;
+  message: string | null;
+  errors: string[] | null;
+  warnings: string[] | null;
+}
