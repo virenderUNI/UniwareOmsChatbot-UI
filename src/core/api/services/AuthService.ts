@@ -89,6 +89,12 @@ export class AuthService {
    */
   async verifySession(credentials: LoginCredentials): Promise<SessionData> {
     try {
+      console.log('AuthService: Verifying session with credentials:', {
+        tenantCode: credentials.tenantCode,
+        sessionId: credentials.sessionId ? '***' : 'null',
+        userId: credentials.userId
+      });
+      
       const response = await apiClient.post<any>(ENDPOINTS.SESSION, null, {
         headers: {
           'x-tenant-code': credentials.tenantCode,

@@ -37,6 +37,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Initialize auth on mount - always verify session on app start
     const initAuth = async () => {
       console.log('AuthContext: Initializing auth on mount...');
+      
+      // Check for URL parameters first
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlTenantCode = urlParams.get('tenantCode');
+      const urlChatSessionId = urlParams.get('chatSessionId');
+      const urlUserId = urlParams.get('userId');
+
+      console.log('AuthContext: URL Parameters:', { urlTenantCode, urlChatSessionId, urlUserId });
+
+      if (urlTenantCode && urlChatSessionId && urlUserId) {
+        console.log('AuthContext: Clearing all previous data before URL authentication...');
+        
+        // Clear all previous data using logout method
+        console.log('AuthContext: Clearing all previous data using logout...');
+        
+        // Use the existing logout method which properly clears everything
+        await authActions.logout();
+        
+        console.log('AuthContext: Setting credentials from URL parameters...');
+        // Set credentials from URL parameters
+        authActions.setCredentials({
+          userId: urlUserId,
+          tenantCode: urlTenantCode,
+          sessionId: urlChatSessionId,
+        });
+        
+        // Set web view mode flag
+        localStorage.setItem('webViewHeader', 'true');
+        console.log('AuthContext: URL credentials set, now verifying session...');
+        
+        // Store flag to clean URL after successful verification
+        localStorage.setItem('cleanUrlAfterAuth', 'true');
+      }
+      
+      // Then verify session (will use URL credentials if they were set)
       await authActions.verifySession();
     };
 
@@ -74,12 +109,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  // Clean URL after successful authentication
+  useEffect(() => {
+    if (authState.isAuthenticated && authState.isInitialized) {
+      const shouldCleanUrl = localStorage.getItem('cleanUrlAfterAuth');
+      if (shouldCleanUrl === 'true') {
+        try {
+          console.log('AuthContext: Cleaning URL after successful authentication...');
+          
+          // Remove auth parameters from URL
+          const url = new URL(window.location.href);
+          url.searchParams.delete('tenantCode');
+          url.searchParams.delete('chatSessionId');
+          url.searchParams.delete('userId');
+          
+          // Update URL without page reload
+          window.history.replaceState({}, '', url.toString());
+          
+          // Clear the flag
+          localStorage.removeItem('cleanUrlAfterAuth');
+          
+          console.log('AuthContext: URL cleaned successfully');
+        } catch (error) {
+          console.warn('AuthContext: Failed to clean URL:', error);
+          // Clear the flag even if URL cleaning fails
+          localStorage.removeItem('cleanUrlAfterAuth');
+        }
+      }
+    }
+  }, [authState.isAuthenticated, authState.isInitialized]);
+
   // Enhanced centralized auth error handling
-  const handleAuthError = useCallback((error: Error, redirectToLogin: boolean = true) => {
+  const handleAuthError = useCallback(async (error: Error, redirectToLogin: boolean = true) => {
     console.error('Auth error handled centrally:', error);
     
-    // Clear credentials on auth errors
-    authActions.clearCredentials();
+    // Use full logout to clear all data on auth errors
+    try {
+      await authActions.logout();
+      console.log('AuthContext: Full logout completed due to auth error');
+    } catch (logoutError) {
+      console.warn('AuthContext: Logout failed during auth error handling:', logoutError);
+      // Fallback to just clearing credentials
+      authActions.clearCredentials();
+    }
     
     // Dispatch auth error event for other components to listen to
     window.dispatchEvent(new CustomEvent('auth-error', { 

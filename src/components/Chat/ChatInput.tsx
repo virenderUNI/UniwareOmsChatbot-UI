@@ -6,9 +6,10 @@ interface ChatInputProps {
   disabled: boolean;
   hasMessages?: boolean; // Add prop to track if messages exist
   disabledReason?: 'facility' | 'auth' | 'chat' | 'sending'; // Reason for being disabled
+  onFocusChange?: (isFocused: boolean) => void; // Callback for focus state changes
 }
 
-const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessages = false, disabledReason }) => {
+const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessages = false, disabledReason, onFocusChange }) => {
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
@@ -59,17 +60,21 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, hasMessa
     }
   }, [message]);
 
-  // Detect keyboard visibility on mobile
+  // Handle focus state changes and notify parent
+  useEffect(() => {
+    if (onFocusChange) {
+      onFocusChange(isFocused);
+    }
+  }, [isFocused, onFocusChange]);
+
+  // Auto-resize textarea on keyboard show/hide
   useEffect(() => {
     const handleResize = () => {
-      const isMobile = window.innerWidth <= 640;
-      if (isMobile) {
-        // Force textarea resize when keyboard appears/disappears
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto';
-          const scrollHeight = textareaRef.current.scrollHeight;
-          textareaRef.current.style.height = scrollHeight + 'px';
-        }
+      // Force textarea resize when keyboard appears/disappears
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+        const scrollHeight = textareaRef.current.scrollHeight;
+        textareaRef.current.style.height = scrollHeight + 'px';
       }
     };
 

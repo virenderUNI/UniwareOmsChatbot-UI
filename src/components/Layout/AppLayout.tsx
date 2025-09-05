@@ -1,8 +1,7 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { useDeviceDetection } from '../../hooks/useDeviceDetection';
-import { usePageTitle } from '../../hooks/usePageTitle';
+import { useDeviceDetection, usePageTitle, useWebViewMode } from '../../hooks';
 import { NavMenu, FacilitySelector } from '../Navigation';
 import PWAInstallPrompt from '../PWAInstallPrompt';
 import OfflineIndicator from '../OfflineIndicator';
@@ -15,6 +14,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const { displayName } = useAuth();
   const deviceInfo = useDeviceDetection();
   const { title, subtitle } = usePageTitle();
+  const isWebViewMode = useWebViewMode();
 
   return (
     <div className="h-screen w-full bg-gradient-to-br from-slate-50/30 via-white/90 to-blue-50/20" style={{ height: '100dvh', minHeight: '100dvh' }}>
@@ -31,9 +31,11 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               
               {/* Left Section - Navigation Menu & Dynamic Page Title */}
               <div className="flex items-center gap-3">
-                <div className="flex-shrink-0">
-                  <NavMenu />
-                </div>
+                {!isWebViewMode && (
+                  <div className="flex-shrink-0">
+                    <NavMenu />
+                  </div>
+                )}
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
                     <div className="w-1 h-4 bg-blue-500 rounded-full"></div>
@@ -45,10 +47,12 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </div>
               </div>
               
-              {/* Right Section - Facility Selector */}
-              <div className="flex items-center gap-2 sm:gap-4">
-                <FacilitySelector />
-              </div>
+              {/* Right Section - Facility Selector (hidden in web view mode) */}
+              {!isWebViewMode && (
+                <div className="flex items-center gap-2 sm:gap-4">
+                  <FacilitySelector />
+                </div>
+              )}
             </div>
           </header>
 
@@ -63,7 +67,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
       
       {/* Global Components */}
-      <PWAInstallPrompt />
+      {!isWebViewMode && <PWAInstallPrompt />}
       <OfflineIndicator />
     </div>
   );

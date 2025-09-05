@@ -193,11 +193,19 @@ export class AuthStore extends Store<AuthState> {
 
       verifySession: async () => {
         try {
+          console.log('AuthStore: Starting session verification...');
           this.updateState({ isLoading: true, error: null });
 
           // Check for stored credentials in AuthStore
           const storedCredentials = this.getCredentials();
+          console.log('AuthStore: Stored credentials:', storedCredentials ? {
+            userId: storedCredentials.userId,
+            tenantCode: storedCredentials.tenantCode,
+            sessionId: storedCredentials.sessionId ? '***' : 'null'
+          } : 'null');
+          
           if (!storedCredentials) {
+            console.log('AuthStore: No stored credentials found, setting unauthenticated');
             this.updateState({
               isInitialized: true,
               isLoading: false,
@@ -226,13 +234,9 @@ export class AuthStore extends Store<AuthState> {
               lastActivity: Date.now(),
             });
           } else {
-            // Clear invalid session
-            this.clear();
-            this.updateState({
-              isInitialized: true,
-              isLoading: false,
-              isAuthenticated: false,
-            });
+            // Clear invalid session using full logout
+            console.log('AuthStore: Session verification failed, performing full logout...');
+            await this.actions.logout();
           }
         } catch (error) {
           // Handle network errors gracefully
@@ -264,14 +268,9 @@ export class AuthStore extends Store<AuthState> {
               });
             }
           } else {
-            // Clear session for other errors
-            this.clear();
-            this.updateState({
-              isInitialized: true,
-              isLoading: false,
-              isAuthenticated: false,
-              error: error instanceof Error ? error.message : 'Session verification failed',
-            });
+            // Clear session for other errors using full logout
+            console.log('AuthStore: Non-network error during verification, performing full logout...');
+            await this.actions.logout();
           }
         }
       },

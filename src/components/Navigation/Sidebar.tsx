@@ -49,7 +49,7 @@ const Icon: React.FC<{ name: string; className?: string }> = ({ name, className 
 };
 
 const Sidebar: React.FC = () => {
-  const { logout, displayName } = useAuth();
+  const { logout, displayName, tenantCode } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -187,6 +187,21 @@ const Sidebar: React.FC = () => {
             <span className="font-medium text-sm flex-1">Logout</span>
           </motion.button>
         </div>
+
+        {/* Tenant Code Display */}
+        {tenantCode && (
+          <div className="mt-4 pt-4 border-t border-slate-200">
+            <div className="px-3 py-2">
+              <div className="flex items-center space-x-2">
+                <div className="w-2 h-2 bg-slate-400 rounded-full"></div>
+                <span className="text-xs text-slate-500 font-medium">Tenant</span>
+              </div>
+              <p className="text-sm text-slate-700 font-semibold mt-1 truncate">
+                {tenantCode}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

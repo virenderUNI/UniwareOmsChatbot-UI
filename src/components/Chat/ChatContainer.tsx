@@ -7,6 +7,7 @@ import { PullToRefresh } from '../PullToRefresh';
 import { Message } from '../../types/chat';
 import { useAutoScroll } from '../../hooks/useAutoScroll';
 import { useDeviceDetection } from '../../hooks/useDeviceDetection';
+import { useKeyboardScroll } from '../../hooks/useKeyboardScroll';
 import { handleError } from '../../services/errorService';
 import { useChatMessages, useChatLoading, useChatSending, useChatError, useLastMessageId, useChatActions } from '../../core/hooks/useChat';
 import { chatStore } from '../../core/state/stores/ChatStore';
@@ -132,6 +133,13 @@ const ChatContainer: React.FC = () => {
     }
   }, [scrollElementRef]);
 
+  // Keyboard scroll handling
+  const { isKeyboardOpen } = useKeyboardScroll({
+    enabled: true,
+    scrollToBottom,
+    threshold: 150,
+  });
+
   // Simple scroll callback for typewriter effect
   const handleTypingScroll = useCallback(() => {
     scrollToBottom();
@@ -141,6 +149,12 @@ const ChatContainer: React.FC = () => {
   const handleTypingComplete = useCallback((messageId: string) => {
     updateMessage(messageId, { hasBeenTyped: true });
   }, [updateMessage]);
+
+  // Handle input focus changes
+  const handleInputFocusChange = useCallback((isFocused: boolean) => {
+    console.log('Input focus changed:', isFocused);
+    // The keyboard scroll hook will handle the scrolling automatically
+  }, []);
 
   // Initialize chat
   useEffect(() => {
@@ -189,42 +203,7 @@ const ChatContainer: React.FC = () => {
     }
   }, [isAuthenticated, userId, tenantCode, currentFacility, loadSessions, handleAuthError, isAuthError]);
 
-  // Event-driven keyboard detection using Visual Viewport API
-  useEffect(() => {
-    const handleKeyboardOpen = () => {
-      // Keyboard has opened, use the centralized scroll system
-      if (document.activeElement?.tagName === 'TEXTAREA') {
-        // Give slight delay for keyboard to open then scroll
-        setTimeout(() => {
-          scrollToBottom(true);
-        }, 300);
-      }
-    };
 
-    const handleViewportChange = () => {
-      if (window.visualViewport) {
-        const viewportHeight = window.visualViewport.height;
-        const windowHeight = window.innerHeight;
-        const keyboardHeight = Math.max(0, windowHeight - viewportHeight);
-        
-        // If keyboard is open (height difference > 150px)
-        if (keyboardHeight > 150) {
-          handleKeyboardOpen();
-        }
-      }
-    };
-
-    // Listen for viewport changes (keyboard open/close)
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', handleViewportChange);
-    }
-
-    return () => {
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', handleViewportChange);
-      }
-    };
-  }, []);
 
   // Auto-scroll to bottom when new messages arrive or when bot starts thinking
   useEffect(() => {
@@ -568,6 +547,7 @@ const ChatContainer: React.FC = () => {
                 undefined
               }
               hasMessages={messages.length > 0}
+              onFocusChange={handleInputFocusChange}
             />
           ) : (
             <div className="relative flex items-center justify-center h-12 bg-white rounded-2xl border border-slate-200 text-gray-500 text-sm shadow-xl shadow-slate-900/10">
