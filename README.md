@@ -79,7 +79,7 @@ switchBackendMode('aws');
 proxy: {
   // AWS Backend Proxy
   '/api': {
-    target: 'https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com',
+    target: 'http://integration-python-in.unicommerce.infra:8001',
     changeOrigin: true,
     rewrite: (path) => path.replace(/^\/api/, ''),
   },
@@ -98,7 +98,7 @@ proxy: {
 |-------------|--------------|------------------|---------|
 | Development | AWS | `/api/chat` | `http://localhost:3000/api/chat` |
 | Development | Local | `/local-api/chat` | `http://localhost:3000/local-api/chat` |
-| Production | AWS | Direct | `https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com/chat` |
+| Production | AWS | Direct | `http://integration-python-in.unicommerce.infra:8001/chat` |
 
 ## 📋 **Quick Reference Guide**
 

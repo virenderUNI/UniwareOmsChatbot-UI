@@ -15,7 +15,7 @@ export default defineConfig(({ command, mode }) => {
           // Proxy API requests to avoid CORS issues in development
           // For production backend (AWS)
           '/api': {
-            target: 'https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com',
+            target: 'http://integration-python-in.unicommerce.infra:8001',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/api/, ''),
           },

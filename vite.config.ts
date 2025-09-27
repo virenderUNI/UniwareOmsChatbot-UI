@@ -20,7 +20,7 @@ export default defineConfig({
     // Proxy AWS API Gateway requests to avoid CORS issues
     proxy: {
       '/api': {
-        target: 'https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com',
+        target: 'http://integration-python-in.unicommerce.infra:8001',
         changeOrigin: true,
         secure: true,
         rewrite: (path) => path.replace(/^\/api/, ''),

@@ -61,7 +61,7 @@ const getBaseURL = () => {
   }
   
   // In production, use the direct AWS API Gateway URL
-  return import.meta.env.VITE_API_BASE_URL || 'https://r28fisu1gi.execute-api.ap-south-1.amazonaws.com';
+  return import.meta.env.VITE_API_BASE_URL || 'http://integration-python-in.unicommerce.infra:8001';
 };
 
 // Export a singleton instance
@@ -70,5 +70,5 @@ export const apiClient = new ApiClient({
   defaultHeaders: {
     'Content-Type': 'application/json',
   },
-  timeout: 180000,
+  timeout: 360000,
 });
